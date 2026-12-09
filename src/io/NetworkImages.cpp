@@ -4,6 +4,8 @@
 #include <cmath>
 #include <cstdint>
 #include <numeric>
+#include <utility>
+#include <vector>
 
 #include "canvas_ity.hpp"     // 外部ライブラリ（external/canvas_ity）
 #include "io/Colormap.h"
@@ -36,6 +38,26 @@ public:
     }
     void setFill(const Rgb& c, double alpha) {
         canvas_.set_color(canvas_ity::fill_style, c.r, c.g, c.b, static_cast<float>(alpha));
+    }
+
+    // 頂点の列を 1 本の折れ線として描く。
+    void polyline(const std::vector<std::pair<double, double>>& points, double widthPx) {
+        if (points.size() < 2) return;
+        canvas_.set_line_width(static_cast<float>(widthPx));
+        canvas_.begin_path();
+        canvas_.move_to(px(points[0].first), py(points[0].second));
+        for (std::size_t k = 1; k < points.size(); ++k) canvas_.line_to(px(points[k].first), py(points[k].second));
+        canvas_.stroke();
+    }
+
+    void circle(double x, double y, double radiusPx, bool fill) {
+        canvas_.begin_path();
+        canvas_.arc(px(x), py(y), static_cast<float>(radiusPx), 0.0f, 6.2831853f);
+        if (fill) {
+            canvas_.fill();
+        } else {
+            canvas_.stroke();
+        }
     }
 
     void line(double x0, double y0, double x1, double y1, double widthPx) {
@@ -126,6 +148,29 @@ void drawFlowEdges(MapCanvas& map, const ZoneGrid& zones, const ZoneGraph& graph
     }
 }
 
+// 路線ごとの色。色相を黄金角ずつずらして、隣り合う番号の路線が似た色にならないようにする。
+Rgb lineColor(int index) {
+    double h = std::fmod(index * 0.618033988749895, 1.0) * 6.0;
+    double s = 0.75, v = 1.0;
+    int k = static_cast<int>(h);
+    double f = h - k;
+    double p = v * (1.0 - s), q = v * (1.0 - s * f), t = v * (1.0 - s * (1.0 - f));
+    switch (k % 6) {
+        case 0: return {v, t, p};
+        case 1: return {q, v, p};
+        case 2: return {p, v, t};
+        case 3: return {p, q, v};
+        case 4: return {t, p, v};
+        default: return {v, p, q};
+    }
+}
+
+std::vector<std::pair<double, double>> linePoints(const TrackGraph& g, const Line& line) {
+    std::vector<std::pair<double, double>> points;
+    for (int v : line.nodes) points.push_back({g.nodes[v].x, g.nodes[v].y});
+    return points;
+}
+
 }  // namespace
 
 bool writeZonesPng(const PopulationGrid& grid, const ZoneGrid& zones, const std::string& path) {
@@ -182,5 +227,38 @@ bool writeTrackPng(const PopulationGrid& grid, const ZoneGrid& zones, const Zone
     drawFlowEdges(map, zones, graph, flow, component, maxFlow, 0.9, &blue);  // つながっていないので消した
     drawFlowEdges(map, zones, graph, flow, spur, maxFlow, 0.9, &green);      // 短い行き止まりとして消した
     drawFlowEdges(map, zones, graph, flow, kept, maxFlow, 1.0, &red);        // 線路
+    return map.save(path);
+}
+
+bool writeLinesPng(const PopulationGrid& grid, const LineResult& lines, const std::string& path) {
+    MapCanvas map(grid);
+    const TrackGraph& g = lines.graph;
+    map.ctx().line_cap = canvas_ity::circle;
+    map.ctx().line_join = canvas_ity::rounded;
+
+    map.setStroke({0.7, 0.7, 0.7}, 0.6);
+    for (const Line& line : lines.removedLines) map.polyline(linePoints(g, line), 2.0);
+
+    // 閉じた路線を先に太く描き、その上に開いた路線を描く。
+    for (int pass = 0; pass < 2; ++pass) {
+        for (std::size_t k = 0; k < lines.lines.size(); ++k) {
+            const Line& line = lines.lines[k];
+            if (line.closed != (pass == 0)) continue;
+            map.setStroke(lineColor(static_cast<int>(k)), 0.95);
+            map.polyline(linePoints(g, line), line.closed ? 8.0 : 4.0);
+        }
+    }
+
+    for (std::size_t v = 0; v < g.nodes.size(); ++v) {
+        if (g.adjacency[v].size() >= 3) {
+            map.setFill({1.0, 1.0, 1.0}, 0.9);
+            map.circle(g.nodes[v].x, g.nodes[v].y, 2.5, true);
+        }
+        if (g.nodes[v].zone == -1) {
+            map.setStroke({0.3, 0.9, 1.0}, 1.0);
+            map.ctx().set_line_width(2.0f);
+            map.circle(g.nodes[v].x, g.nodes[v].y, 7.0, false);
+        }
+    }
     return map.save(path);
 }

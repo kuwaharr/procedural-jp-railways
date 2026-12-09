@@ -26,6 +26,7 @@ add_library(railways_core STATIC
   src/network/Demand.cpp
   src/network/FlowAssignment.cpp
   src/network/TrackSelection.cpp
+  src/network/LineExtraction.cpp
 )
 target_include_directories(railways_core PUBLIC src)
 target_link_libraries(railways_core PRIVATE stb_image_write canvas_ity)

@@ -1,5 +1,5 @@
 // 人口密度グリッドを生成し、そこから鉄道網を生成する。各段階の確認用の画像を書き出す。
-// 現在は段階 0〜3（区画、需要、流れ、線路）まで。
+// 現在は段階 0〜4（区画、需要、流れ、線路、路線）まで。
 //
 // 使い方: netgen [--seed N] [--vary] [--mono] [--out NAME]
 //                [--distance D] [--gamma G] [--kappa K] [--theta T]
@@ -27,6 +27,7 @@
 #include "io/NetworkImages.h"
 #include "network/Demand.h"
 #include "network/FlowAssignment.h"
+#include "network/LineExtraction.h"
 #include "network/TrackSelection.h"
 #include "network/ZoneGrid.h"
 #include "population/AnalyticGenerator.h"
@@ -149,6 +150,25 @@ int main(int argc, char** argv) {
                 "%d diagonal crossings\n",
                 track.trackEdgeCount, track.trackLengthKm, track.junctionCount, track.endCount, track.cycleRank,
                 track.diagonalCrossings);
+
+    // 段階 4: 路線。
+    LineResult lines = extractLines(zones, graph, flows.flow, track, LineParams{});
+    check(writeLinesPng(grid, lines, outPath("stage4_lines.png")), outPath("stage4_lines.png"));
+    int closedCount = 0;
+    for (const Line& line : lines.lines) closedCount += line.closed ? 1 : 0;
+    if (lines.ringLine >= 0) {
+        std::printf("stage 4: ring line found, %.1f km\n", lines.lines[lines.ringLine].lengthKm);
+    } else {
+        std::printf("stage 4: no ring line found\n");
+    }
+    std::printf("stage 4: %zu lines (%d closed), %zu short lines removed, %d junctions, %d crossing nodes added, "
+                "%d edges not in exactly one line, %d connected parts\n",
+                lines.lines.size(), closedCount, lines.removedLines.size(), lines.junctionCount, lines.crossingNodes,
+                lines.unassignedEdges, lines.componentCount);
+    for (std::size_t k = 0; k < lines.lines.size(); ++k) {
+        const Line& line = lines.lines[k];
+        std::printf("  line %2zu: %5.1f km%s\n", k, line.lengthKm, line.closed ? " (closed)" : "");
+    }
 
     std::printf("done in %.1f s, images in %s/\n", secondsSince(start), outDir.string().c_str());
     return imagesOk ? 0 : 1;

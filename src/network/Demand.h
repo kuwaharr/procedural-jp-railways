@@ -12,7 +12,7 @@
 // 需要の絶対的な大きさには意味を持たせない（後の段階は相対値だけを使う）。
 
 struct DemandParams {
-    double distanceScaleKm = 8.0;  // D: 移動距離の尺度 [km]（ユーザーの入力）
+    double distanceScaleKm = 12.0; // D: 移動距離の尺度 [km]（ユーザーの入力）
     double cutoffFactor = 6.0;     // 距離が D のこの倍数を超える組は需要 0 とみなす（exp(-6) ≈ 0.25%）
 };
 

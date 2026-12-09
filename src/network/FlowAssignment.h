@@ -17,7 +17,7 @@
 
 struct FlowParams {
     double gamma = 0.5;        // γ: 集約の強さ（ユーザーの入力）。0 以上 1 未満を想定
-    double kappa = 2.0;        // κ: 市街地での建設の難しさ（ユーザーの入力）
+    double kappa = 3.0;        // κ: 市街地での建設の難しさ（ユーザーの入力）
     double lambda = 0.5;       // λ: 1 回でどれだけ新しい流量に寄せるか（固定の定数）
     int maxIterations = 20;    // くり返しの上限（固定の定数）
     double tolerance = 0.02;   // 流量の変化の割合がこれ未満なら止める（固定の定数）

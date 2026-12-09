@@ -26,7 +26,7 @@ struct AnalyticParams {
     double cellSizeKm = 0.1;  // セルの一辺 [km]
 
     // 総人口 [人]
-    double totalPopulation = 12'000'000.0;
+    double totalPopulation = 4'000'000.0;
 
     // 都心
     double mainDecayKm = 5.0;          // 都心の減衰の距離 [km]

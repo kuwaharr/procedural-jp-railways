@@ -1,2 +1,5 @@
 build/
 out/
+
+# Personal experiment configs (only configs used for figures are moved up to configs/)
+configs/scratch/

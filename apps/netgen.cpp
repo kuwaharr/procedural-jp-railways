@@ -1,19 +1,9 @@
 // 人口密度グリッドを生成し、そこから鉄道網を生成する。各段階の確認用の画像を書き出す。
 // 現在は段階 0〜4（区画、需要、流れ、線路、路線）まで。
 //
-// 使い方: netgen [--seed N] [--vary] [--mono] [--out NAME]
-//                [--distance D] [--gamma G] [--kappa K] [--theta T]
-//   人口
-//     --seed N      乱数のシード（既定 1）
-//     --vary        人口の形に関わるパラメータも、シードに基づいて選ぶ
-//     --mono        副都心を置かない（単一中心）。環がルールから生まれるかを確かめる対照実験用
-//   鉄道網（ユーザーの入力）
-//     --distance D  移動距離の尺度 D [km]
-//     --gamma G     集約の強さ γ
-//     --kappa K     市街地での建設の難しさ κ
-//     --theta T     採算の基準 θ（最大流量に対する割合）
-//   出力
-//     --out NAME    出力フォルダ名（既定 net）。out/NAME/ の下に画像を書き出す
+// 使い方: netgen CONFIG
+//   CONFIG  設定ファイル（例: configs/default.cfg）。書けるキーは configs/default.cfg を参照。
+//   画像は out/CONFIG のファイル名（拡張子を除く）/ の下に書き出す。
 
 #include <chrono>
 #include <cstdint>
@@ -25,6 +15,7 @@
 
 #include "io/ImageWriter.h"
 #include "io/NetworkImages.h"
+#include "io/Settings.h"
 #include "network/Demand.h"
 #include "network/FlowAssignment.h"
 #include "network/LineExtraction.h"
@@ -36,13 +27,6 @@ namespace {
 
 constexpr double kZoneSizeKm = 1.0;  // 区画の大きさ（固定の定数）
 
-void printUsage(const char* program) {
-    std::fprintf(stderr,
-                 "usage: %s [--seed N] [--vary] [--mono] [--out NAME]\n"
-                 "          [--distance D] [--gamma G] [--kappa K] [--theta T]\n",
-                 program);
-}
-
 double secondsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
 }
@@ -50,46 +34,23 @@ double secondsSince(std::chrono::steady_clock::time_point start) {
 }  // namespace
 
 int main(int argc, char** argv) {
-    std::uint32_t seed = 1;
-    bool vary = false;
-    bool mono = false;
-    std::string outName = "net";
-    DemandParams demandParams;
-    FlowParams flowParams;
-    TrackParams trackParams;
-
-    for (int a = 1; a < argc; ++a) {
-        std::string arg = argv[a];
-        bool hasValue = a + 1 < argc;
-        if (arg == "--seed" && hasValue) {
-            seed = static_cast<std::uint32_t>(std::strtoul(argv[++a], nullptr, 10));
-        } else if (arg == "--vary") {
-            vary = true;
-        } else if (arg == "--mono") {
-            mono = true;
-        } else if (arg == "--out" && hasValue) {
-            outName = argv[++a];
-        } else if (arg == "--distance" && hasValue) {
-            demandParams.distanceScaleKm = std::strtod(argv[++a], nullptr);
-        } else if (arg == "--gamma" && hasValue) {
-            flowParams.gamma = std::strtod(argv[++a], nullptr);
-        } else if (arg == "--kappa" && hasValue) {
-            flowParams.kappa = std::strtod(argv[++a], nullptr);
-        } else if (arg == "--theta" && hasValue) {
-            trackParams.theta = std::strtod(argv[++a], nullptr);
-        } else {
-            printUsage(argv[0]);
-            return 1;
-        }
-    }
-
-    // 出力先は out/NAME/。フォルダを含む名前は受け付けない。
-    std::filesystem::path name(outName);
-    if (outName.empty() || name.has_parent_path() || name.filename() != name) {
-        std::fprintf(stderr, "--out takes a folder name only (written under out/): %s\n", outName.c_str());
+    if (argc != 2) {
+        std::fprintf(stderr, "usage: %s CONFIG\n", argv[0]);
         return 1;
     }
-    const std::filesystem::path outDir = std::filesystem::path("out") / name;
+    const std::string configPath = argv[1];
+    Settings settings;
+    std::string error;
+    if (!loadSettings(configPath, settings, error)) {
+        std::fprintf(stderr, "%s\n", error.c_str());
+        return 1;
+    }
+    const DemandParams& demandParams = settings.demand;
+    const FlowParams& flowParams = settings.flow;
+    const TrackParams& trackParams = settings.track;
+
+    // 出力先は out/設定ファイル名/。
+    const std::filesystem::path outDir = outputFolderFor(configPath);
     std::error_code ec;
     std::filesystem::create_directories(outDir, ec);
     if (ec) {
@@ -106,13 +67,11 @@ int main(int argc, char** argv) {
     };
 
     // 人口。
-    AnalyticParams popParams;
-    if (vary) popParams = varyParams(popParams, seed);
-    if (mono) popParams.subcenterCount = 0;
-    AnalyticResult population = generateAnalytic(popParams, seed);
+    AnalyticResult population = generateAnalytic(settings.population, settings.seed);
     const PopulationGrid& grid = population.grid;
-    std::printf("population: seed=%u vary=%s mono=%s, total %.0f\n", seed, vary ? "on" : "off",
-                mono ? "on" : "off", grid.totalPopulation());
+    std::printf("config: %s\n", configPath.c_str());
+    std::printf("population: seed=%u, %d subcenters, total %.0f\n", settings.seed,
+                settings.population.subcenterCount, grid.totalPopulation());
     std::printf("network: D=%.2f km, gamma=%.2f, kappa=%.2f, theta=%.3f\n", demandParams.distanceScaleKm,
                 flowParams.gamma, flowParams.kappa, trackParams.theta);
     check(writeDensityPng(grid, outPath("population.png")), outPath("population.png"));

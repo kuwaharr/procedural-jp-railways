@@ -22,6 +22,7 @@ add_library(railways_core STATIC
   src/population/AnalyticGenerator.cpp
   src/io/ImageWriter.cpp
   src/io/NetworkImages.cpp
+  src/io/Settings.cpp
   src/network/ZoneGrid.cpp
   src/network/Demand.cpp
   src/network/FlowAssignment.cpp

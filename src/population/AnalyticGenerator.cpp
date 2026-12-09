@@ -85,16 +85,3 @@ AnalyticResult generateAnalytic(const AnalyticParams &p, std::uint32_t seed) {
     result.grid = std::move(grid);
     return result;
 }
-
-AnalyticParams varyParams(const AnalyticParams &base, std::uint32_t seed) {
-    // 中心の配置とは別の乱数列にするため、シードをずらす。
-    std::mt19937 rng(seed ^ 0x85ebca6bU);
-    AnalyticParams p = base;
-    p.subcenterCount = std::uniform_int_distribution<int>(3, 9)(rng);
-    p.mainDecayKm = uniform(rng, 3.5, 7.0);
-    p.subWeightMax = uniform(rng, 0.3, 0.6);
-    p.subWeightMin = p.subWeightMax * 0.4;
-    p.noiseAmplitude = uniform(rng, 0.2, 0.5);
-    p.noiseWavelengthKm = uniform(rng, 4.0, 10.0);
-    return p;
-}

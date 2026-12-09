@@ -19,7 +19,7 @@ struct Center {
     double decayKm = 1.0; // 減衰の距離 L [km]。この距離で密度が 1/e になる
 };
 
-// 生成のパラメータ。既定値はここで調整する。
+// 生成のパラメータ。既定値はここにあり、設定ファイル（io/Settings）で一部を上書きできる。
 struct AnalyticParams {
     // グリッド
     double extentKm = 40.0;   // 範囲（正方形の一辺）[km]
@@ -56,5 +56,3 @@ struct AnalyticResult {
 // seed から中心の位置などを決めて生成する。
 AnalyticResult generateAnalytic(const AnalyticParams& params, std::uint32_t seed);
 
-// --vary 用: 形に関わるパラメータを、妥当な範囲から seed に基づいてランダムに選び直す。
-AnalyticParams varyParams(const AnalyticParams& base, std::uint32_t seed);

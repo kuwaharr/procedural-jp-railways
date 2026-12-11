@@ -25,8 +25,8 @@ void keepLargestComponent(const ZoneGraph& graph, std::vector<EdgeState>& state)
     for (std::size_t start = 0; start < n; ++start) {
         if (component[start] != -1) continue;
         // 線路の辺を持たない区画は飛ばす。
-        bool hasTrack = false;
-        for (const auto& link : graph.adjacency[start]) hasTrack |= state[link.edge] == EdgeState::Track;
+        bool hasTrack = std::ranges::any_of(graph.adjacency[start],
+                                            [&](const auto& link) { return state[link.edge] == EdgeState::Track; });
         if (!hasTrack) continue;
 
         int id = static_cast<int>(lengthOf.size());
@@ -49,7 +49,7 @@ void keepLargestComponent(const ZoneGraph& graph, std::vector<EdgeState>& state)
     }
     if (lengthOf.empty()) return;
 
-    int largest = static_cast<int>(std::max_element(lengthOf.begin(), lengthOf.end()) - lengthOf.begin());
+    int largest = static_cast<int>(std::ranges::max_element(lengthOf) - lengthOf.begin());
     for (std::size_t e = 0; e < graph.edges.size(); ++e) {
         if (state[e] == EdgeState::Track && component[graph.edges[e].a] != largest) {
             state[e] = EdgeState::RemovedComponent;
@@ -108,7 +108,7 @@ TrackResult selectTrack(const ZoneGrid& zones, const ZoneGraph& graph, const std
     result.state.assign(edgeCount, EdgeState::BelowThreshold);
 
     // 1. 流量の基準で選ぶ。
-    double maxFlow = *std::max_element(flow.begin(), flow.end());
+    double maxFlow = std::ranges::max(flow);
     for (std::size_t e = 0; e < edgeCount; ++e) {
         if (maxFlow > 0.0 && flow[e] >= params.theta * maxFlow) result.state[e] = EdgeState::Track;
     }
@@ -138,10 +138,8 @@ TrackResult selectTrack(const ZoneGrid& zones, const ZoneGraph& graph, const std
     // 斜めの交差: 区画 (i, j) の右上への辺と、(i + 1, j) の左上への辺は、4 区画の真ん中で交わる。
     // 両方が線路だと、分岐点のない場所で線路が交差していることになる（後の段階で扱う）。
     auto findEdge = [&](int a, int b) {
-        for (const auto& link : graph.adjacency[a]) {
-            if (link.to == b) return link.edge;
-        }
-        return -1;
+        auto it = std::ranges::find(graph.adjacency[a], b, &ZoneGraph::Link::to);
+        return it != graph.adjacency[a].end() ? it->edge : -1;
     };
     for (int j = 0; j + 1 < zones.height; ++j) {
         for (int i = 0; i + 1 < zones.width; ++i) {

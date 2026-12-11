@@ -1,5 +1,6 @@
 #pragma once
 #include <algorithm>
+#include <iterator>
 
 // 画像の色付けに使う共通の色の段階。
 struct Rgb {
@@ -15,7 +16,7 @@ inline Rgb colormap(double t) {
         {0.98, 0.60, 0.10},
         {1.00, 1.00, 0.85},
     };
-    constexpr int n = sizeof(stops) / sizeof(stops[0]);
+    constexpr int n = std::ssize(stops);
     t = std::clamp(t, 0.0, 1.0) * (n - 1);
     int k = std::min(static_cast<int>(t), n - 2);
     double f = t - k;

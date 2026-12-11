@@ -29,7 +29,7 @@ ZoneGrid aggregateZones(const PopulationGrid& grid, double zoneSizeKm) {
     }
 
     // 区画の面積はすべて同じなので、平均密度の比は人口の比と同じになる。
-    double maxPop = *std::max_element(zones.population.begin(), zones.population.end());
+    double maxPop = std::ranges::max(zones.population);
     if (maxPop > 0.0) {
         for (int k = 0; k < zones.count(); ++k) zones.relDensity[k] = zones.population[k] / maxPop;
     }

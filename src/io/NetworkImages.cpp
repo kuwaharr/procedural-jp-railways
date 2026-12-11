@@ -2,8 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdint>
-#include <numeric>
+#include <functional>
+#include <numbers>
 #include <utility>
 #include <vector>
 
@@ -52,7 +52,7 @@ public:
 
     void circle(double x, double y, double radiusPx, bool fill) {
         canvas_.begin_path();
-        canvas_.arc(px(x), py(y), static_cast<float>(radiusPx), 0.0f, 6.2831853f);
+        canvas_.arc(px(x), py(y), static_cast<float>(radiusPx), 0.0f, 2.0f * std::numbers::pi_v<float>);
         if (fill) {
             canvas_.fill();
         } else {
@@ -78,7 +78,7 @@ private:
     // 人口密度を対数スケールの暗めの灰色で敷く。上に重ねる色が目立つように明るさを抑える。
     void drawPopulationBackground(const PopulationGrid& grid) {
         constexpr double kMinDensity = 100.0;
-        double maxDensity = *std::max_element(grid.density.begin(), grid.density.end());
+        double maxDensity = std::ranges::max(grid.density);
         double logMin = std::log10(kMinDensity);
         double logMax = std::log10(std::max(maxDensity, kMinDensity * 10.0));
 
@@ -108,7 +108,7 @@ private:
 
 // 区画ごとの値を、対数スケールの色で半透明に塗る。値は最大値に対する割合で、minRatio 以下は塗らない。
 void fillZones(MapCanvas& map, const ZoneGrid& zones, const std::vector<double>& values, double minRatio) {
-    double maxValue = *std::max_element(values.begin(), values.end());
+    double maxValue = std::ranges::max(values);
     if (maxValue <= 0.0) return;
     double logMin = std::log10(minRatio);
     for (int k = 0; k < zones.count(); ++k) {
@@ -136,7 +136,7 @@ void drawZoneBorders(MapCanvas& map, const ZoneGrid& zones) {
 void drawFlowEdges(MapCanvas& map, const ZoneGrid& zones, const ZoneGraph& graph, const std::vector<double>& flow,
                    const std::vector<int>& edges, double maxFlow, double alphaScale, const Rgb* colorOverride) {
     std::vector<int> sorted = edges;
-    std::sort(sorted.begin(), sorted.end(), [&](int a, int b) { return flow[a] < flow[b]; });
+    std::ranges::sort(sorted, std::less{}, [&](int e) { return flow[e]; });
     map.ctx().line_cap = canvas_ity::circle;
     for (int e : sorted) {
         double ratio = maxFlow > 0.0 ? flow[e] / maxFlow : 0.0;
@@ -191,7 +191,7 @@ bool writeDemandPng(const PopulationGrid& grid, const ZoneGrid& zones, const std
 bool writeFlowPng(const PopulationGrid& grid, const ZoneGrid& zones, const ZoneGraph& graph,
                   const std::vector<double>& flow, const std::string& path) {
     MapCanvas map(grid);
-    double maxFlow = *std::max_element(flow.begin(), flow.end());
+    double maxFlow = std::ranges::max(flow);
     // 最大流量の 0.5% に満たない辺は描かない（ほぼすべての辺に少しずつ流れがあり、全部描くと埋まるため）。
     std::vector<int> edges;
     for (std::size_t e = 0; e < flow.size(); ++e) {
@@ -204,7 +204,7 @@ bool writeFlowPng(const PopulationGrid& grid, const ZoneGrid& zones, const ZoneG
 bool writeTrackPng(const PopulationGrid& grid, const ZoneGrid& zones, const ZoneGraph& graph,
                    const std::vector<double>& flow, const TrackResult& track, const std::string& path) {
     MapCanvas map(grid);
-    double maxFlow = *std::max_element(flow.begin(), flow.end());
+    double maxFlow = std::ranges::max(flow);
 
     std::vector<int> below, component, spur, kept;
     for (std::size_t e = 0; e < flow.size(); ++e) {

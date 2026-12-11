@@ -2,14 +2,14 @@
 
 #include <algorithm>
 #include <cmath>
-#include <map>
+#include <functional>
 #include <limits>
+#include <numbers>
 #include <numeric>
 #include <queue>
+#include <utility>
 
 namespace {
-
-constexpr double kPi = 3.14159265358979323846;
 
 // 区間: 端か分岐点から、接続数 2 の頂点だけを通って、次の端か分岐点まで。
 struct Segment {
@@ -27,19 +27,17 @@ TrackGraph buildTrackGraph(const ZoneGrid& zones, const ZoneGraph& zoneGraph, co
     auto zoneNode = [&](int zone) {
         if (nodeOfZone[zone] == -1) {
             nodeOfZone[zone] = static_cast<int>(g.nodes.size());
-            g.nodes.push_back({zones.centerX(zone), zones.centerY(zone), zone});
+            g.nodes.push_back({.x = zones.centerX(zone), .y = zones.centerY(zone), .zone = zone});
         }
         return nodeOfZone[zone];
     };
     auto addEdge = [&](int a, int b, double flowValue) {
         double length = std::hypot(g.nodes[a].x - g.nodes[b].x, g.nodes[a].y - g.nodes[b].y);
-        g.edges.push_back({a, b, length, flowValue});
+        g.edges.push_back({.a = a, .b = b, .lengthKm = length, .flow = flowValue});
     };
     auto findZoneEdge = [&](int a, int b) {
-        for (const auto& link : zoneGraph.adjacency[a]) {
-            if (link.to == b) return link.edge;
-        }
-        return -1;
+        auto it = std::ranges::find(zoneGraph.adjacency[a], b, &ZoneGraph::Link::to);
+        return it != zoneGraph.adjacency[a].end() ? it->edge : -1;
     };
 
     // 斜めに交差している辺の組を先に見つける。区画 (i, j) の右上への辺と (i + 1, j) の左上への辺。
@@ -68,8 +66,9 @@ TrackGraph buildTrackGraph(const ZoneGrid& zones, const ZoneGraph& zoneGraph, co
         const auto& eu = zoneGraph.edges[up];
         const auto& ed = zoneGraph.edges[down];
         int center = static_cast<int>(g.nodes.size());
-        g.nodes.push_back({0.5 * (zones.centerX(eu.a) + zones.centerX(eu.b)),
-                           0.5 * (zones.centerY(eu.a) + zones.centerY(eu.b)), -1});
+        g.nodes.push_back({.x = 0.5 * (zones.centerX(eu.a) + zones.centerX(eu.b)),
+                           .y = 0.5 * (zones.centerY(eu.a) + zones.centerY(eu.b)),
+                           .zone = -1});
         addEdge(zoneNode(eu.a), center, flow[up]);
         addEdge(center, zoneNode(eu.b), flow[up]);
         addEdge(zoneNode(ed.a), center, flow[down]);
@@ -121,7 +120,7 @@ std::vector<Segment> buildSegments(const TrackGraph& g) {
             edge = next;
         }
         finishSegment(g, s);
-        segments.push_back(s);
+        segments.push_back(std::move(s));
     };
 
     for (std::size_t v = 0; v < g.nodes.size(); ++v) {
@@ -164,13 +163,13 @@ double turnDegrees(double ax, double ay, double bx, double by) {
     double lb = std::hypot(bx, by);
     if (la == 0.0 || lb == 0.0) return 180.0;
     double c = std::clamp((ax * bx + ay * by) / (la * lb), -1.0, 1.0);
-    return std::acos(c) * 180.0 / kPi;
+    return std::acos(c) * 180.0 / std::numbers::pi;
 }
 
 // 区間を、頂点 from から始まる向きの頂点の列として返す。
 std::vector<int> orientedNodes(const Segment& s, int from) {
     std::vector<int> nodes = s.nodes;
-    if (nodes.front() != from) std::reverse(nodes.begin(), nodes.end());
+    if (nodes.front() != from) std::ranges::reverse(nodes);
     return nodes;
 }
 
@@ -210,8 +209,8 @@ std::vector<int> findEnclosingRing(const TrackGraph& g, double cx, double cy, do
     std::vector<int> parent(2 * n);  // 直前の状態
     for (std::size_t source = 0; source < n; ++source) {
         if (g.adjacency[source].size() < 2) continue;  // 端は輪に含まれない
-        std::fill(dist.begin(), dist.end(), inf);
-        std::fill(parent.begin(), parent.end(), -1);
+        std::ranges::fill(dist, inf);
+        std::ranges::fill(parent, -1);
         using Item = std::pair<double, int>;
         std::priority_queue<Item, std::vector<Item>, std::greater<Item>> queue;
         int start = static_cast<int>(2 * source);
@@ -240,10 +239,10 @@ std::vector<int> findEnclosingRing(const TrackGraph& g, double cx, double cy, do
         // 経路を復元し、同じ頂点を 2 回通らないことと長さを確かめる。
         std::vector<int> cycle;
         for (int state = goal; state != -1; state = parent[state]) cycle.push_back(state / 2);
-        std::reverse(cycle.begin(), cycle.end());  // source, ..., source
+        std::ranges::reverse(cycle);  // source, ..., source
         std::vector<int> sorted(cycle.begin(), cycle.end() - 1);
-        std::sort(sorted.begin(), sorted.end());
-        if (std::adjacent_find(sorted.begin(), sorted.end()) != sorted.end()) continue;
+        std::ranges::sort(sorted);
+        if (std::ranges::adjacent_find(sorted) != sorted.end()) continue;
         double length = 0.0;
         for (std::size_t k = 1; k < cycle.size(); ++k) {
             const auto& a = g.nodes[cycle[k - 1]];
@@ -252,7 +251,7 @@ std::vector<int> findEnclosingRing(const TrackGraph& g, double cx, double cy, do
         }
         if (length < minRingKm) continue;
         bestCost = dist[goal];
-        best = cycle;
+        best = std::move(cycle);
     }
     return best;
 }
@@ -295,9 +294,7 @@ public:
         for (std::size_t v = 0; v < g_.nodes.size(); ++v) {
             if (degree(g_, static_cast<int>(v)) == 1) ends.push_back(static_cast<int>(v));
         }
-        std::stable_sort(ends.begin(), ends.end(), [&](int a, int b) {
-            return segments_[segmentsAt_[a][0]].meanFlow > segments_[segmentsAt_[b][0]].meanFlow;
-        });
+        std::ranges::stable_sort(ends, std::greater{}, [&](int v) { return segments_[segmentsAt_[v][0]].meanFlow; });
         for (int end : ends) {
             int s = segmentsAt_[end][0];
             if (used_[s]) continue;  // 反対側の端から来た路線がすでに使った
@@ -312,9 +309,8 @@ public:
     // 4. 残った区間から路線を作る。流量の多い区間から順に始め、両方向に伸ばす。
     void buildFromRemaining(std::vector<Line>& lines) {
         std::vector<int> order(segments_.size());
-        std::iota(order.begin(), order.end(), 0);
-        std::stable_sort(order.begin(), order.end(),
-                         [&](int a, int b) { return segments_[a].meanFlow > segments_[b].meanFlow; });
+        std::ranges::iota(order, 0);
+        std::ranges::stable_sort(order, std::greater{}, [&](int s) { return segments_[s].meanFlow; });
         for (int s : order) {
             if (used_[s]) continue;
             used_[s] = true;
@@ -325,15 +321,15 @@ public:
             bool closed = extend(path, segs, start);
             if (!closed) {
                 // 後ろへ伸ばす: 列を反転して前へ伸ばし、もう一度反転する。
-                std::reverse(path.begin(), path.end());
-                std::reverse(segs.begin(), segs.end());
+                std::ranges::reverse(path);
+                std::ranges::reverse(segs);
                 extend(path, segs, -1);
-                std::reverse(path.begin(), path.end());
-                std::reverse(segs.begin(), segs.end());
+                std::ranges::reverse(path);
+                std::ranges::reverse(segs);
             }
             Line line = makeLine(path, segs);
             line.closed = closed || path.front() == path.back();
-            lines.push_back(line);
+            lines.push_back(std::move(line));
         }
     }
 
@@ -412,8 +408,7 @@ LineResult extractLines(const ZoneGrid& zones, const ZoneGraph& zoneGraph, const
     LineBuilder builder(g, segments, params);
 
     // 2'. 都心を囲む輪を探し、見つかれば先に環状線にする。都心は最も人口の多い区画の中心。
-    int center = static_cast<int>(std::max_element(zones.population.begin(), zones.population.end()) -
-                                   zones.population.begin());
+    int center = static_cast<int>(std::ranges::max_element(zones.population) - zones.population.begin());
     std::vector<int> ring = findEnclosingRing(g, zones.centerX(center), zones.centerY(center), params.minRingKm);
     if (!ring.empty()) lines.push_back(builder.takeRing(ring));
 
@@ -424,23 +419,22 @@ LineResult extractLines(const ZoneGrid& zones, const ZoneGraph& zoneGraph, const
     // 閉じた路線（環状線など）は消さない。
     for (Line& line : lines) {
         if (!line.closed && line.lengthKm < params.minLineKm) {
-            result.removedLines.push_back(line);
+            result.removedLines.push_back(std::move(line));
         } else {
-            result.lines.push_back(line);
+            result.lines.push_back(std::move(line));
         }
     }
 
     // 短い路線を消したことで網が分かれていないかを数える（残した路線の辺だけでつながりを調べる）。
     {
         std::vector<int> parent(g.nodes.size());
-        std::iota(parent.begin(), parent.end(), 0);
+        std::ranges::iota(parent, 0);
         auto find = [&](int v) {
             while (parent[v] != v) v = parent[v] = parent[parent[v]];
             return v;
         };
         std::vector<bool> touched(g.nodes.size(), false);
-        for (const Line& line : lines) {
-            if (!line.closed && line.lengthKm < params.minLineKm) continue;
+        for (const Line& line : result.lines) {
             for (int e : line.edges) {
                 touched[g.edges[e].a] = touched[g.edges[e].b] = true;
                 parent[find(g.edges[e].a)] = find(g.edges[e].b);
@@ -452,8 +446,8 @@ LineResult extractLines(const ZoneGrid& zones, const ZoneGraph& zoneGraph, const
     }
 
     // 環状線を先頭に置き、残りは長い順に並べる。
-    std::stable_sort(result.lines.begin() + (ring.empty() ? 0 : 1), result.lines.end(),
-                     [](const Line& a, const Line& b) { return a.lengthKm > b.lengthKm; });
+    std::ranges::stable_sort(result.lines.begin() + (ring.empty() ? 0 : 1), result.lines.end(), std::greater{},
+                             &Line::lengthKm);
     if (!ring.empty()) result.ringLine = 0;
 
     // 検査: すべての辺が、残した路線か消した路線のどちらか 1 本だけに属しているか。

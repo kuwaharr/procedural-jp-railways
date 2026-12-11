@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
+#include <print>
 #include <string>
 #include <system_error>
 
@@ -16,14 +17,14 @@
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        std::fprintf(stderr, "usage: %s CONFIG\n", argv[0]);
+        std::println(stderr, "usage: {} CONFIG", argv[0]);
         return 1;
     }
     const std::string configPath = argv[1];
     Settings settings;
     std::string error;
     if (!loadSettings(configPath, settings, error)) {
-        std::fprintf(stderr, "%s\n", error.c_str());
+        std::println(stderr, "{}", error);
         return 1;
     }
     const std::filesystem::path outDir = outputFolderFor(configPath);
@@ -32,29 +33,29 @@ int main(int argc, char** argv) {
     AnalyticResult result = generateAnalytic(settings.population, settings.seed);
     const PopulationGrid& g = result.grid;
 
-    float maxDensity = *std::max_element(g.density.begin(), g.density.end());
-    std::printf("config: %s, seed=%u\n", configPath.c_str(), settings.seed);
-    std::printf("grid: %d x %d cells, %.3f km/cell, %.1f km square\n", g.width, g.height, g.cellSizeKm,
-                g.width * g.cellSizeKm);
-    std::printf("total population: %.0f\n", g.totalPopulation());
-    std::printf("max density: %.0f /km^2\n", maxDensity);
-    std::printf("centers (x km, y km, weight, decay km):\n");
+    float maxDensity = std::ranges::max(g.density);
+    std::println("config: {}, seed={}", configPath, settings.seed);
+    std::println("grid: {} x {} cells, {:.3f} km/cell, {:.1f} km square", g.width, g.height, g.cellSizeKm,
+                 g.width * g.cellSizeKm);
+    std::println("total population: {:.0f}", g.totalPopulation());
+    std::println("max density: {:.0f} /km^2", maxDensity);
+    std::println("centers (x km, y km, weight, decay km):");
     for (const Center& c : result.centers) {
-        std::printf("  %6.2f %6.2f  %.2f  %.2f\n", c.x, c.y, c.weight, c.decayKm);
+        std::println("  {:6.2f} {:6.2f}  {:.2f}  {:.2f}", c.x, c.y, c.weight, c.decayKm);
     }
 
     // out/ は git で無視しているので、クローン直後には存在しない。なければ作る。
     std::error_code ec;
     std::filesystem::create_directories(outDir, ec);
     if (ec) {
-        std::fprintf(stderr, "failed to create %s: %s\n", outDir.string().c_str(), ec.message().c_str());
+        std::println(stderr, "failed to create {}: {}", outDir.string(), ec.message());
         return 1;
     }
 
     if (!writeDensityPng(g, out)) {
-        std::fprintf(stderr, "failed to write %s\n", out.c_str());
+        std::println(stderr, "failed to write {}", out);
         return 1;
     }
-    std::printf("wrote %s\n", out.c_str());
+    std::println("wrote {}", out);
     return 0;
 }

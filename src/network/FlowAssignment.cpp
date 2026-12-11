@@ -1,11 +1,13 @@
 #include "network/FlowAssignment.h"
 
+#include <algorithm>
 #include <cmath>
-#include <cstdio>
 #include <functional>
 #include <limits>
 #include <numeric>
+#include <print>
 #include <queue>
+#include <ranges>
 #include <utility>
 
 namespace {
@@ -77,7 +79,7 @@ FlowResult assignFlows(const ZoneGrid& zones, const ZoneGraph& graph, const Dema
         }
 
         // 2. すべての需要を最短経路に流す。
-        std::fill(newFlow.begin(), newFlow.end(), 0.0);
+        std::ranges::fill(newFlow, 0.0);
         for (int origin = 0; origin < zoneCount; ++origin) {
             if (zones.population[origin] <= 0.0) continue;
             dijkstra(graph, cost, origin, tree);
@@ -85,8 +87,7 @@ FlowResult assignFlows(const ZoneGrid& zones, const ZoneGraph& graph, const Dema
             // 木の末端から根へ向かって、「その区画より先にある到着区画への需要の合計」を積み上げる。
             // 区画 v の合計を、v から親へ向かう辺に 1 回だけ足せば、経路を 1 本ずつたどらずに済む。
             for (int v = 0; v < zoneCount; ++v) subtree[v] = demand(origin, v);
-            for (auto it = tree.order.rbegin(); it != tree.order.rend(); ++it) {
-                int v = *it;
+            for (int v : tree.order | std::views::reverse) {
                 if (v == origin || subtree[v] == 0.0) continue;
                 newFlow[tree.parentEdge[v]] += subtree[v];
                 subtree[tree.parentNode[v]] += subtree[v];
@@ -110,7 +111,7 @@ FlowResult assignFlows(const ZoneGrid& zones, const ZoneGraph& graph, const Dema
         }
         result.history.push_back(result.flow);
         result.changes.push_back(change);
-        std::printf("  flow iteration %2d: change %.4f\n", iter + 1, change);
+        std::println("  flow iteration {:2}: change {:.4f}", iter + 1, change);
 
         if (iter > 0 && change < params.tolerance) break;
     }

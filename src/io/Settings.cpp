@@ -2,6 +2,7 @@
 
 #include <cstdlib>
 #include <filesystem>
+#include <format>
 #include <fstream>
 #include <functional>
 #include <map>
@@ -97,7 +98,7 @@ bool loadSettings(const std::string& path, Settings& settings, std::string& erro
     int lineNumber = 0;
     while (std::getline(in, line)) {
         ++lineNumber;
-        std::string where = path + ":" + std::to_string(lineNumber) + ": ";
+        std::string where = std::format("{}:{}: ", path, lineNumber);
         std::size_t hash = line.find('#');
         if (hash != std::string::npos) line.erase(hash);
         line = trim(line);
@@ -112,15 +113,15 @@ bool loadSettings(const std::string& path, Settings& settings, std::string& erro
         std::string value = trim(line.substr(eq + 1));
         auto it = setters.find(key);
         if (it == setters.end()) {
-            error = where + "unknown key '" + key + "'";
+            error = std::format("{}unknown key '{}'", where, key);
             return false;
         }
         if (!seen.insert(key).second) {
-            error = where + "duplicate key '" + key + "'";
+            error = std::format("{}duplicate key '{}'", where, key);
             return false;
         }
         if (!it->second(value)) {
-            error = where + "invalid value for '" + key + "': '" + value + "'";
+            error = std::format("{}invalid value for '{}': '{}'", where, key, value);
             return false;
         }
     }

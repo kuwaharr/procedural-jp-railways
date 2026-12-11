@@ -1,13 +1,14 @@
 #include "population/AnalyticGenerator.h"
 
 #include <cmath>
+#include <numbers>
 #include <random>
 
 #include "noise/ValueNoise.h"
 
 namespace {
 
-constexpr double kPi = 3.14159265358979323846;
+using std::numbers::pi;
 
 double uniform(std::mt19937 &rng, double lo, double hi) { return std::uniform_real_distribution<double>(lo, hi)(rng); }
 
@@ -18,26 +19,28 @@ std::vector<Center> placeCenters(const AnalyticParams &p, std::mt19937 &rng) {
     // 都心: 範囲の中央付近。
     double mid = p.extentKm * 0.5;
     double maxOffset = p.extentKm * p.mainOffsetFraction;
-    Center main;
-    main.x = mid + uniform(rng, -maxOffset, maxOffset);
-    main.y = mid + uniform(rng, -maxOffset, maxOffset);
-    main.weight = 1.0;
-    main.decayKm = p.mainDecayKm;
+    // 波かっこの中の初期化は書いた順に評価されるので、乱数を引く順番は x, y の順で決まる。
+    Center main{
+        .x = mid + uniform(rng, -maxOffset, maxOffset),
+        .y = mid + uniform(rng, -maxOffset, maxOffset),
+        .weight = 1.0,
+        .decayKm = p.mainDecayKm,
+    };
     centers.push_back(main);
 
     // 副都心: 都心の周りに、角度をおおむね等間隔にばらして置く。
     // 完全にランダムな角度だと片側に固まることがあるため、等間隔の角度に揺らぎを足す。
     int n = p.subcenterCount;
-    double startAngle = uniform(rng, 0.0, 2.0 * kPi);
+    double startAngle = uniform(rng, 0.0, 2.0 * pi);
     for (int k = 0; k < n; ++k) {
-        double angle = startAngle + 2.0 * kPi * k / n + uniform(rng, -0.4, 0.4) * (2.0 * kPi / n);
+        double angle = startAngle + 2.0 * pi * k / n + uniform(rng, -0.4, 0.4) * (2.0 * pi / n);
         double dist = uniform(rng, p.subDistanceMinKm, p.subDistanceMaxKm);
-        Center c;
-        c.x = main.x + dist * std::cos(angle);
-        c.y = main.y + dist * std::sin(angle);
-        c.weight = uniform(rng, p.subWeightMin, p.subWeightMax);
-        c.decayKm = uniform(rng, p.subDecayMinKm, p.subDecayMaxKm);
-        centers.push_back(c);
+        centers.push_back({
+            .x = main.x + dist * std::cos(angle),
+            .y = main.y + dist * std::sin(angle),
+            .weight = uniform(rng, p.subWeightMin, p.subWeightMax),
+            .decayKm = uniform(rng, p.subDecayMinKm, p.subDecayMaxKm),
+        });
     }
     return centers;
 }

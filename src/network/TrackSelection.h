@@ -5,13 +5,13 @@
 #include "network/ZoneGrid.h"
 
 // 段階 3: 流量の多い辺を線路として選ぶ。
-//   1. 流量が θ × 最大流量 以上の辺を線路の候補にする。
+//   1. 流量（1 日にその辺を通る移動の回数）が θ 以上の辺を線路の候補にする。
 //   2. 候補のうち、つながった部分で線路の総延長が最も長いものだけを残す。
 //   3. 分岐点から伸びる短い行き止まり（minSpurKm 未満）を消す。消すと新しい行き止まりが
 //      できることがあるので、消すものがなくなるまでくり返す。
 
 struct TrackParams {
-    double theta = 0.05;     // θ: 採算の基準（ユーザーの入力）。最大流量に対する割合
+    double theta = 38000.0;  // θ: 採算の基準（ユーザーの入力）。1 日に辺を通る人数 [人/日]
     double minSpurKm = 2.0;  // これより短い行き止まりは消す（固定の定数）
 };
 
@@ -27,11 +27,9 @@ struct TrackResult {
     std::vector<EdgeState> state;  // 辺ごとの扱い
     int trackEdgeCount = 0;
     double trackLengthKm = 0.0;
-    int junctionCount = 0;         // 線路が 3 本以上集まる区画の数
-    int endCount = 0;              // 線路の端（行き止まり）の区画の数
+    int junctionCount = 0;         // 線路が 3 本以上集まる頂点の数
+    int endCount = 0;              // 線路の端（行き止まり）の頂点の数
     int cycleRank = 0;             // 独立な輪の数（辺の数 − 頂点の数 + 1）。0 なら輪がない
-    int diagonalCrossings = 0;     // 斜めの線路どうしが区画の中心以外で交差している箇所の数
 };
 
-TrackResult selectTrack(const ZoneGrid& zones, const ZoneGraph& graph, const std::vector<double>& flow,
-                        const TrackParams& params);
+TrackResult selectTrack(const ZoneGraph& graph, const std::vector<double>& flow, const TrackParams& params);

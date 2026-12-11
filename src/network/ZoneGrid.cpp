@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 ZoneGrid aggregateZones(const PopulationGrid& grid, double zoneSizeKm) {
     // 1 区画に何セル並べるか。
@@ -38,29 +39,41 @@ ZoneGrid aggregateZones(const PopulationGrid& grid, double zoneSizeKm) {
 
 ZoneGraph buildZoneGraph(const ZoneGrid& zones) {
     ZoneGraph graph;
-    graph.adjacency.resize(zones.count());
+    auto addNode = [&](double x, double y, int zone, double relDensity) {
+        graph.nodes.push_back({.x = x, .y = y, .zone = zone, .relDensity = relDensity});
+        graph.adjacency.emplace_back();
+        return graph.nodeCount() - 1;
+    };
+    auto addEdge = [&](int a, int b, double lengthKm) {
+        double relDensity = 0.5 * (graph.nodes[a].relDensity + graph.nodes[b].relDensity);
+        int id = static_cast<int>(graph.edges.size());
+        graph.edges.push_back({.a = a, .b = b, .lengthKm = lengthKm, .relDensity = relDensity});
+        graph.adjacency[a].push_back({.to = b, .edge = id});
+        graph.adjacency[b].push_back({.to = a, .edge = id});
+    };
 
-    // 各区画から「右、上、右上、左上」の 4 方向にだけ辺を張る。
-    // 残りの 4 方向は隣の区画から張られるので、これで 8 近傍の辺がちょうど 1 本ずつできる。
-    const int offsets[4][2] = {{1, 0}, {0, 1}, {1, 1}, {-1, 1}};
+    // 区画の中心。頂点の番号を区画の番号とそろえるため、区画の番号順に作る。
+    for (int k = 0; k < zones.count(); ++k) addNode(zones.centerX(k), zones.centerY(k), k, zones.relDensity[k]);
+
+    // 上下左右: 各区画から右と上にだけ辺を張る（左と下は隣の区画から張られる）。
     for (int j = 0; j < zones.height; ++j) {
         for (int i = 0; i < zones.width; ++i) {
-            for (const auto& o : offsets) {
-                int ni = i + o[0];
-                int nj = j + o[1];
-                if (ni < 0 || ni >= zones.width || nj < 0 || nj >= zones.height) continue;
+            if (i + 1 < zones.width) addEdge(zones.index(i, j), zones.index(i + 1, j), zones.zoneSizeKm);
+            if (j + 1 < zones.height) addEdge(zones.index(i, j), zones.index(i, j + 1), zones.zoneSizeKm);
+        }
+    }
 
-                ZoneGraph::Edge e;
-                e.a = zones.index(i, j);
-                e.b = zones.index(ni, nj);
-                e.lengthKm = std::hypot(o[0], o[1]) * zones.zoneSizeKm;
-                e.relDensity = 0.5 * (zones.relDensity[e.a] + zones.relDensity[e.b]);
-
-                int id = static_cast<int>(graph.edges.size());
-                graph.edges.push_back(e);
-                graph.adjacency[e.a].push_back({e.b, id});
-                graph.adjacency[e.b].push_back({e.a, id});
-            }
+    // 斜め: 4 区画 (i, j), (i + 1, j), (i, j + 1), (i + 1, j + 1) が接する角に頂点を置き、
+    // 4 つの区画の中心と結ぶ。
+    const double halfDiagonalKm = std::numbers::sqrt2 / 2.0 * zones.zoneSizeKm;
+    for (int j = 0; j + 1 < zones.height; ++j) {
+        for (int i = 0; i + 1 < zones.width; ++i) {
+            const int around[4] = {zones.index(i, j), zones.index(i + 1, j), zones.index(i, j + 1),
+                                   zones.index(i + 1, j + 1)};
+            double relDensity = 0.0;
+            for (int z : around) relDensity += 0.25 * zones.relDensity[z];
+            int corner = addNode((i + 1) * zones.zoneSizeKm, (j + 1) * zones.zoneSizeKm, -1, relDensity);
+            for (int z : around) addEdge(z, corner, halfDiagonalKm);
         }
     }
     return graph;

@@ -19,62 +19,23 @@ struct Segment {
     double meanFlow = 0.0;
 };
 
-// 1. 線路グラフを作る。
-TrackGraph buildTrackGraph(const ZoneGrid& zones, const ZoneGraph& zoneGraph, const std::vector<double>& flow,
-                           const TrackResult& track, int& crossingNodes) {
+// 1. 線路グラフを作る。区画のグラフから線路の辺と、その端の頂点だけを取り出す。
+TrackGraph buildTrackGraph(const ZoneGraph& zoneGraph, const std::vector<double>& flow, const TrackResult& track) {
     TrackGraph g;
-    std::vector<int> nodeOfZone(zones.count(), -1);
-    auto zoneNode = [&](int zone) {
-        if (nodeOfZone[zone] == -1) {
-            nodeOfZone[zone] = static_cast<int>(g.nodes.size());
-            g.nodes.push_back({.x = zones.centerX(zone), .y = zones.centerY(zone), .zone = zone});
+    std::vector<int> trackNodeOf(zoneGraph.nodes.size(), -1);  // 区画のグラフの頂点 → 線路グラフの頂点
+    auto trackNode = [&](int v) {
+        if (trackNodeOf[v] == -1) {
+            trackNodeOf[v] = static_cast<int>(g.nodes.size());
+            const auto& n = zoneGraph.nodes[v];
+            g.nodes.push_back({.x = n.x, .y = n.y, .zone = n.zone});
         }
-        return nodeOfZone[zone];
+        return trackNodeOf[v];
     };
-    auto addEdge = [&](int a, int b, double flowValue) {
-        double length = std::hypot(g.nodes[a].x - g.nodes[b].x, g.nodes[a].y - g.nodes[b].y);
-        g.edges.push_back({.a = a, .b = b, .lengthKm = length, .flow = flowValue});
-    };
-    auto findZoneEdge = [&](int a, int b) {
-        auto it = std::ranges::find(zoneGraph.adjacency[a], b, &ZoneGraph::Link::to);
-        return it != zoneGraph.adjacency[a].end() ? it->edge : -1;
-    };
-
-    // 斜めに交差している辺の組を先に見つける。区画 (i, j) の右上への辺と (i + 1, j) の左上への辺。
-    std::vector<bool> isCrossing(zoneGraph.edges.size(), false);
-    std::vector<std::pair<int, int>> crossings;
-    for (int j = 0; j + 1 < zones.height; ++j) {
-        for (int i = 0; i + 1 < zones.width; ++i) {
-            int up = findZoneEdge(zones.index(i, j), zones.index(i + 1, j + 1));
-            int down = findZoneEdge(zones.index(i + 1, j), zones.index(i, j + 1));
-            if (up >= 0 && down >= 0 && track.state[up] == EdgeState::Track &&
-                track.state[down] == EdgeState::Track) {
-                isCrossing[up] = isCrossing[down] = true;
-                crossings.push_back({up, down});
-            }
-        }
-    }
-
-    // 交差していない線路の辺はそのまま入れる。
     for (std::size_t e = 0; e < zoneGraph.edges.size(); ++e) {
-        if (track.state[e] != EdgeState::Track || isCrossing[e]) continue;
-        addEdge(zoneNode(zoneGraph.edges[e].a), zoneNode(zoneGraph.edges[e].b), flow[e]);
+        if (track.state[e] != EdgeState::Track) continue;
+        const auto& edge = zoneGraph.edges[e];
+        g.edges.push_back({.a = trackNode(edge.a), .b = trackNode(edge.b), .lengthKm = edge.lengthKm, .flow = flow[e]});
     }
-
-    // 交差している辺の組は、交点に頂点を足し、それぞれを 2 本に分ける。
-    for (const auto& [up, down] : crossings) {
-        const auto& eu = zoneGraph.edges[up];
-        const auto& ed = zoneGraph.edges[down];
-        int center = static_cast<int>(g.nodes.size());
-        g.nodes.push_back({.x = 0.5 * (zones.centerX(eu.a) + zones.centerX(eu.b)),
-                           .y = 0.5 * (zones.centerY(eu.a) + zones.centerY(eu.b)),
-                           .zone = -1});
-        addEdge(zoneNode(eu.a), center, flow[up]);
-        addEdge(center, zoneNode(eu.b), flow[up]);
-        addEdge(zoneNode(ed.a), center, flow[down]);
-        addEdge(center, zoneNode(ed.b), flow[down]);
-    }
-    crossingNodes = static_cast<int>(crossings.size());
 
     g.adjacency.resize(g.nodes.size());
     for (std::size_t e = 0; e < g.edges.size(); ++e) {
@@ -181,7 +142,8 @@ std::vector<int> orientedNodes(const Segment& s, int from) {
 // グラフを考える。状態 (v, 0) から (v, 1) への最短経路は、v を通り点を囲む最短の閉じた道になる。
 // これをすべての v について求め、長さが minRingKm 以上で、同じ頂点を 2 回通らないもののうち最小のものを選ぶ。
 std::vector<int> findEnclosingRing(const TrackGraph& g, double cx, double cy, double minRingKm) {
-    // 半直線が頂点をちょうど通らないよう、y を少しずらす（頂点は 0.5 km 単位の位置にしかない）。
+    // 半直線が頂点をちょうど通らないよう、y を少しずらす（頂点は 0.5 km 単位の位置にしかない。
+    // 区画の中心は端数 0.5、角は整数の位置）。
     const double rayY = cy + 0.123;
     double maxFlow = 0.0;
     for (const auto& e : g.edges) maxFlow = std::max(maxFlow, e.flow);
@@ -397,7 +359,7 @@ private:
 LineResult extractLines(const ZoneGrid& zones, const ZoneGraph& zoneGraph, const std::vector<double>& flow,
                         const TrackResult& track, const LineParams& params) {
     LineResult result;
-    result.graph = buildTrackGraph(zones, zoneGraph, flow, track, result.crossingNodes);
+    result.graph = buildTrackGraph(zoneGraph, flow, track);
     const TrackGraph& g = result.graph;
     for (std::size_t v = 0; v < g.nodes.size(); ++v) {
         if (degree(g, static_cast<int>(v)) >= 3) ++result.junctionCount;

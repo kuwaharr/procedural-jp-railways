@@ -5,7 +5,7 @@
 
 namespace {
 
-// 線路の辺だけを数えた、区画ごとの接続数。
+// 線路の辺だけを数えた、頂点ごとの接続数。
 std::vector<int> trackDegrees(const ZoneGraph& graph, const std::vector<EdgeState>& state) {
     std::vector<int> degree(graph.adjacency.size(), 0);
     for (std::size_t e = 0; e < graph.edges.size(); ++e) {
@@ -24,7 +24,7 @@ void keepLargestComponent(const ZoneGraph& graph, std::vector<EdgeState>& state)
 
     for (std::size_t start = 0; start < n; ++start) {
         if (component[start] != -1) continue;
-        // 線路の辺を持たない区画は飛ばす。
+        // 線路の辺を持たない頂点は飛ばす。
         bool hasTrack = std::ranges::any_of(graph.adjacency[start],
                                             [&](const auto& link) { return state[link.edge] == EdgeState::Track; });
         if (!hasTrack) continue;
@@ -65,7 +65,7 @@ bool pruneShortSpurs(const ZoneGraph& graph, double minSpurKm, std::vector<EdgeS
     for (std::size_t leaf = 0; leaf < degree.size(); ++leaf) {
         if (degree[leaf] != 1) continue;
 
-        // 行き止まりの区画から、接続数が 2 の区画を通り抜けて進み、分岐点か別の端に着くまでたどる。
+        // 行き止まりの頂点から、接続数が 2 の頂点を通り抜けて進み、分岐点か別の端に着くまでたどる。
         std::vector<int> path;
         double length = 0.0;
         int current = static_cast<int>(leaf);
@@ -101,16 +101,14 @@ bool pruneShortSpurs(const ZoneGraph& graph, double minSpurKm, std::vector<EdgeS
 
 }  // namespace
 
-TrackResult selectTrack(const ZoneGrid& zones, const ZoneGraph& graph, const std::vector<double>& flow,
-                        const TrackParams& params) {
+TrackResult selectTrack(const ZoneGraph& graph, const std::vector<double>& flow, const TrackParams& params) {
     TrackResult result;
     std::size_t edgeCount = graph.edges.size();
     result.state.assign(edgeCount, EdgeState::BelowThreshold);
 
-    // 1. 流量の基準で選ぶ。
-    double maxFlow = std::ranges::max(flow);
+    // 1. 流量の基準で選ぶ。1 日に θ 人以上が通る辺だけを線路にする。
     for (std::size_t e = 0; e < edgeCount; ++e) {
-        if (maxFlow > 0.0 && flow[e] >= params.theta * maxFlow) result.state[e] = EdgeState::Track;
+        if (flow[e] >= params.theta) result.state[e] = EdgeState::Track;
     }
 
     // 2. 一番大きい部分だけ残す。3. 短い行き止まりを消す。
@@ -135,21 +133,5 @@ TrackResult selectTrack(const ZoneGrid& zones, const ZoneGraph& graph, const std
     // つながった部分が 1 つなので、独立な輪の数は 辺 − 頂点 + 1。
     if (nodeCount > 0) result.cycleRank = result.trackEdgeCount - nodeCount + 1;
 
-    // 斜めの交差: 区画 (i, j) の右上への辺と、(i + 1, j) の左上への辺は、4 区画の真ん中で交わる。
-    // 両方が線路だと、分岐点のない場所で線路が交差していることになる（後の段階で扱う）。
-    auto findEdge = [&](int a, int b) {
-        auto it = std::ranges::find(graph.adjacency[a], b, &ZoneGraph::Link::to);
-        return it != graph.adjacency[a].end() ? it->edge : -1;
-    };
-    for (int j = 0; j + 1 < zones.height; ++j) {
-        for (int i = 0; i + 1 < zones.width; ++i) {
-            int up = findEdge(zones.index(i, j), zones.index(i + 1, j + 1));
-            int down = findEdge(zones.index(i + 1, j), zones.index(i, j + 1));
-            if (up >= 0 && down >= 0 && result.state[up] == EdgeState::Track &&
-                result.state[down] == EdgeState::Track) {
-                ++result.diagonalCrossings;
-            }
-        }
-    }
     return result;
 }

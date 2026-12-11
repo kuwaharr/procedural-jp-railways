@@ -133,7 +133,7 @@ void drawZoneBorders(MapCanvas& map, const ZoneGrid& zones) {
 
 // 流量の多い辺ほど太く明るく描く。細い流れが太い流れに隠れないよう、流量の少ない順に描く。
 // alphaScale で全体の濃さを、colorOverride（nullptr でなければ）で色を変えられる。
-void drawFlowEdges(MapCanvas& map, const ZoneGrid& zones, const ZoneGraph& graph, const std::vector<double>& flow,
+void drawFlowEdges(MapCanvas& map, const ZoneGraph& graph, const std::vector<double>& flow,
                    const std::vector<int>& edges, double maxFlow, double alphaScale, const Rgb* colorOverride) {
     std::vector<int> sorted = edges;
     std::ranges::sort(sorted, std::less{}, [&](int e) { return flow[e]; });
@@ -144,7 +144,9 @@ void drawFlowEdges(MapCanvas& map, const ZoneGrid& zones, const ZoneGraph& graph
         Rgb color = colorOverride ? *colorOverride : colormap(0.35 + 0.65 * std::sqrt(ratio));
         map.setStroke(color, alphaScale * (0.35 + 0.65 * std::sqrt(ratio)));
         const auto& edge = graph.edges[e];
-        map.line(zones.centerX(edge.a), zones.centerY(edge.a), zones.centerX(edge.b), zones.centerY(edge.b), width);
+        const auto& a = graph.nodes[edge.a];
+        const auto& b = graph.nodes[edge.b];
+        map.line(a.x, a.y, b.x, b.y, width);
     }
 }
 
@@ -188,8 +190,8 @@ bool writeDemandPng(const PopulationGrid& grid, const ZoneGrid& zones, const std
     return map.save(path);
 }
 
-bool writeFlowPng(const PopulationGrid& grid, const ZoneGrid& zones, const ZoneGraph& graph,
-                  const std::vector<double>& flow, const std::string& path) {
+bool writeFlowPng(const PopulationGrid& grid, const ZoneGraph& graph, const std::vector<double>& flow,
+                  const std::string& path) {
     MapCanvas map(grid);
     double maxFlow = std::ranges::max(flow);
     // 最大流量の 0.5% に満たない辺は描かない（ほぼすべての辺に少しずつ流れがあり、全部描くと埋まるため）。
@@ -197,12 +199,12 @@ bool writeFlowPng(const PopulationGrid& grid, const ZoneGrid& zones, const ZoneG
     for (std::size_t e = 0; e < flow.size(); ++e) {
         if (flow[e] >= 0.005 * maxFlow) edges.push_back(static_cast<int>(e));
     }
-    drawFlowEdges(map, zones, graph, flow, edges, maxFlow, 1.0, nullptr);
+    drawFlowEdges(map, graph, flow, edges, maxFlow, 1.0, nullptr);
     return map.save(path);
 }
 
-bool writeTrackPng(const PopulationGrid& grid, const ZoneGrid& zones, const ZoneGraph& graph,
-                   const std::vector<double>& flow, const TrackResult& track, const std::string& path) {
+bool writeTrackPng(const PopulationGrid& grid, const ZoneGraph& graph, const std::vector<double>& flow,
+                   const TrackResult& track, const std::string& path) {
     MapCanvas map(grid);
     double maxFlow = std::ranges::max(flow);
 
@@ -223,10 +225,10 @@ bool writeTrackPng(const PopulationGrid& grid, const ZoneGrid& zones, const Zone
     const Rgb blue{0.30, 0.60, 1.00};
     const Rgb green{0.30, 0.90, 0.40};
     const Rgb red{1.00, 0.25, 0.20};
-    drawFlowEdges(map, zones, graph, flow, below, maxFlow, 0.35, &gray);     // 基準に届かない流れ
-    drawFlowEdges(map, zones, graph, flow, component, maxFlow, 0.9, &blue);  // つながっていないので消した
-    drawFlowEdges(map, zones, graph, flow, spur, maxFlow, 0.9, &green);      // 短い行き止まりとして消した
-    drawFlowEdges(map, zones, graph, flow, kept, maxFlow, 1.0, &red);        // 線路
+    drawFlowEdges(map, graph, flow, below, maxFlow, 0.35, &gray);     // 基準に届かない流れ
+    drawFlowEdges(map, graph, flow, component, maxFlow, 0.9, &blue);  // つながっていないので消した
+    drawFlowEdges(map, graph, flow, spur, maxFlow, 0.9, &green);      // 短い行き止まりとして消した
+    drawFlowEdges(map, graph, flow, kept, maxFlow, 1.0, &red);        // 線路
     return map.save(path);
 }
 
@@ -253,11 +255,6 @@ bool writeLinesPng(const PopulationGrid& grid, const LineResult& lines, const st
         if (g.adjacency[v].size() >= 3) {
             map.setFill({1.0, 1.0, 1.0}, 0.9);
             map.circle(g.nodes[v].x, g.nodes[v].y, 2.5, true);
-        }
-        if (g.nodes[v].zone == -1) {
-            map.setStroke({0.3, 0.9, 1.0}, 1.0);
-            map.ctx().set_line_width(2.0f);
-            map.circle(g.nodes[v].x, g.nodes[v].y, 7.0, false);
         }
     }
     return map.save(path);

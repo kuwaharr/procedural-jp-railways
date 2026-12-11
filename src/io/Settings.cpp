@@ -132,10 +132,6 @@ bool loadSettings(const std::string& path, Settings& settings, std::string& erro
         error = path + ": a *_min value is larger than its *_max value";
         return false;
     }
-    if (settings.track.theta > 1.0) {
-        error = path + ": theta must be at most 1 (it is a fraction of the largest flow)";
-        return false;
-    }
     if (settings.flow.gamma >= 1.0) {
         error = path + ": gamma must be less than 1";
         return false;

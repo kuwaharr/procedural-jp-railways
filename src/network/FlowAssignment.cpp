@@ -12,15 +12,15 @@
 
 namespace {
 
-// 1 つの出発区画からの最短経路の木。
+// 1 つの出発区画からの最短経路の木。頂点には区画の中心と角の両方が入る。
 struct ShortestPathTree {
     std::vector<double> dist;
-    std::vector<int> parentEdge;  // 根へ向かう 1 本目の辺。根と未到達の区画は -1
-    std::vector<int> parentNode;  // その辺の向こう側の区画
-    std::vector<int> order;       // 距離が確定した順の区画の一覧（根が先頭）
+    std::vector<int> parentEdge;  // 根へ向かう 1 本目の辺。根と未到達の頂点は -1
+    std::vector<int> parentNode;  // その辺の向こう側の頂点
+    std::vector<int> order;       // 距離が確定した順の頂点の一覧（根が先頭）
 };
 
-// ダイクストラ法。同じ距離の候補は区画の番号が小さいほうを先に確定させ、
+// ダイクストラ法。同じ距離の候補は頂点の番号が小さいほうを先に確定させ、
 // 距離が真に小さくなるときだけ更新するので、同じ入力なら必ず同じ木になる。
 void dijkstra(const ZoneGraph& graph, const std::vector<double>& cost, int source, ShortestPathTree& tree) {
     const double inf = std::numeric_limits<double>::infinity();
@@ -30,7 +30,7 @@ void dijkstra(const ZoneGraph& graph, const std::vector<double>& cost, int sourc
     tree.parentNode.assign(n, -1);
     tree.order.clear();
 
-    using Item = std::pair<double, int>;  // (距離, 区画)
+    using Item = std::pair<double, int>;  // (距離, 頂点)
     std::priority_queue<Item, std::vector<Item>, std::greater<Item>> queue;
     tree.dist[source] = 0.0;
     queue.push({0.0, source});
@@ -68,7 +68,7 @@ FlowResult assignFlows(const ZoneGrid& zones, const ZoneGraph& graph, const Dema
     result.flow.assign(edgeCount, 0.0);
     std::vector<double> cost(edgeCount);
     std::vector<double> newFlow(edgeCount);
-    std::vector<double> subtree(zoneCount);
+    std::vector<double> subtree(graph.nodeCount());
     ShortestPathTree tree;
 
     for (int iter = 0; iter < params.maxIterations; ++iter) {
@@ -84,8 +84,10 @@ FlowResult assignFlows(const ZoneGrid& zones, const ZoneGraph& graph, const Dema
             if (zones.population[origin] <= 0.0) continue;
             dijkstra(graph, cost, origin, tree);
 
-            // 木の末端から根へ向かって、「その区画より先にある到着区画への需要の合計」を積み上げる。
-            // 区画 v の合計を、v から親へ向かう辺に 1 回だけ足せば、経路を 1 本ずつたどらずに済む。
+            // 木の末端から根へ向かって、「その頂点より先にある到着区画への需要の合計」を積み上げる。
+            // 頂点 v の合計を、v から親へ向かう辺に 1 回だけ足せば、経路を 1 本ずつたどらずに済む。
+            // 角の頂点は到着先にならないので、需要は 0 から始める（通過する需要だけが積み上がる）。
+            std::ranges::fill(subtree, 0.0);
             for (int v = 0; v < zoneCount; ++v) subtree[v] = demand(origin, v);
             for (int v : tree.order | std::views::reverse) {
                 if (v == origin || subtree[v] == 0.0) continue;

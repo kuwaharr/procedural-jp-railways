@@ -74,8 +74,8 @@ int main(int argc, char** argv) {
     std::println("config: {}", configPath);
     std::println("population: seed={}, {} subcenters, total {:.0f}", settings.seed,
                  settings.population.subcenterCount, grid.totalPopulation());
-    std::println("network: D={:.2f} km, gamma={:.2f}, kappa={:.2f}, theta={:.3f}", demandParams.distanceScaleKm,
-                 flowParams.gamma, flowParams.kappa, trackParams.theta);
+    std::println("network: D={:.2f} km, gamma={:.2f}, kappa={:.2f}, theta={:.0f} trips/day",
+                 demandParams.distanceScaleKm, flowParams.gamma, flowParams.kappa, trackParams.theta);
     check(writeDensityPng(grid, outPath("population.png")), outPath("population.png"));
 
     auto start = std::chrono::steady_clock::now();
@@ -83,8 +83,8 @@ int main(int argc, char** argv) {
     // 段階 0: 区画。
     ZoneGrid zones = aggregateZones(grid, kZoneSizeKm);
     ZoneGraph graph = buildZoneGraph(zones);
-    std::println("stage 0: {} x {} zones ({:.1f} km), {} edges", zones.width, zones.height, zones.zoneSizeKm,
-                 graph.edges.size());
+    std::println("stage 0: {} x {} zones ({:.1f} km), {} nodes (zone centers and corners), {} edges", zones.width,
+                 zones.height, zones.zoneSizeKm, graph.nodeCount(), graph.edges.size());
     check(writeZonesPng(grid, zones, outPath("stage0_zones.png")), outPath("stage0_zones.png"));
 
     // 段階 1: 需要。
@@ -98,18 +98,16 @@ int main(int argc, char** argv) {
     FlowResult flows = assignFlows(zones, graph, demand, flowParams);
     for (auto [k, flow] : std::views::enumerate(flows.history)) {
         std::string file = std::format("stage2_flow_iter{:02}.png", k + 1);
-        check(writeFlowPng(grid, zones, graph, flow, outPath(file)), outPath(file));
+        check(writeFlowPng(grid, graph, flow, outPath(file)), outPath(file));
     }
-    std::println("stage 2: {} iterations ({:.1f} s so far)", flows.history.size(), secondsSince(start));
+    std::println("stage 2: {} iterations, max flow {:.0f} trips/day ({:.1f} s so far)", flows.history.size(),
+                 std::ranges::max(flows.flow), secondsSince(start));
 
     // 段階 3: 線路。
-    TrackResult track = selectTrack(zones, graph, flows.flow, trackParams);
-    check(writeTrackPng(grid, zones, graph, flows.flow, track, outPath("stage3_track.png")),
-          outPath("stage3_track.png"));
-    std::println("stage 3: {} track edges, {:.1f} km, {} junctions, {} ends, {} independent cycles, "
-                 "{} diagonal crossings",
-                 track.trackEdgeCount, track.trackLengthKm, track.junctionCount, track.endCount, track.cycleRank,
-                 track.diagonalCrossings);
+    TrackResult track = selectTrack(graph, flows.flow, trackParams);
+    check(writeTrackPng(grid, graph, flows.flow, track, outPath("stage3_track.png")), outPath("stage3_track.png"));
+    std::println("stage 3: {} track edges, {:.1f} km, {} junctions, {} ends, {} independent cycles",
+                 track.trackEdgeCount, track.trackLengthKm, track.junctionCount, track.endCount, track.cycleRank);
 
     // 段階 4: 路線。
     LineResult lines = extractLines(zones, graph, flows.flow, track, LineParams{});
@@ -120,9 +118,9 @@ int main(int argc, char** argv) {
     } else {
         std::println("stage 4: no ring line found");
     }
-    std::println("stage 4: {} lines ({} closed), {} short lines removed, {} junctions, {} crossing nodes added, "
+    std::println("stage 4: {} lines ({} closed), {} short lines removed, {} junctions, "
                  "{} edges not in exactly one line, {} connected parts",
-                 lines.lines.size(), closedCount, lines.removedLines.size(), lines.junctionCount, lines.crossingNodes,
+                 lines.lines.size(), closedCount, lines.removedLines.size(), lines.junctionCount,
                  lines.unassignedEdges, lines.componentCount);
     for (auto [k, line] : std::views::enumerate(lines.lines)) {
         std::println("  line {:2}: {:5.1f} km{}", k, line.lengthKm, line.closed ? " (closed)" : "");

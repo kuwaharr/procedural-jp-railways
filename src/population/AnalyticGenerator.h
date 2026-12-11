@@ -55,4 +55,3 @@ struct AnalyticResult {
 
 // seed から中心の位置などを決めて生成する。
 AnalyticResult generateAnalytic(const AnalyticParams& params, std::uint32_t seed);
-

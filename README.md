@@ -29,6 +29,9 @@ All inputs are read from a config file.
 `viewer` reads `network.txt` and draws the ground (colored by population density), the tracks (line colors) and
 the stations with OpenGL 3.3.
 
+`railways` runs both in one go: it does everything `netgen` does, then opens the written `network.txt`
+in the viewer.
+
 ## Requirements
 
 Developed and tested on WSL (Ubuntu) with WSLg for the viewer window.
@@ -37,7 +40,7 @@ Developed and tested on WSL (Ubuntu) with WSLg for the viewer window.
 - CMake 3.20 or newer
 - GLFW 3.3 or newer and OpenGL, for the viewer only (`sudo apt install libglfw3-dev`)
 
-If GLFW or OpenGL is not found, CMake skips the viewer and still builds `netgen` and `popgen`.
+If GLFW or OpenGL is not found, CMake skips `viewer` and `railways` and still builds `netgen`.
 
 ## Build
 
@@ -46,18 +49,22 @@ cmake -S . -B build
 cmake --build build -j
 ```
 
-This builds `build/netgen`, `build/popgen` and `build/viewer`.
+This builds `build/netgen`, `build/viewer` and `build/railways`.
 
 ## Run
 
 Run the programs from the repository root. Output goes to `out/<config file name without extension>/`.
 
 ```sh
+./build/railways configs/default.cfg        # generates, writes out/default/, then opens the 3D view
+```
+
+The two steps can also be run separately:
+
+```sh
 ./build/netgen configs/default.cfg          # writes out/default/*.png and out/default/network.txt
 ./build/viewer out/default/network.txt      # opens the 3D view
 ```
-
-`popgen configs/default.cfg` writes only the population image (`out/default/population.png`).
 
 Viewer controls:
 
@@ -89,11 +96,12 @@ defaults, and unknown keys are an error.
 
 | Path | Contents |
 |---|---|
-| `apps/` | Programs: `netgen`, `popgen`, `viewer` |
+| `apps/` | Programs: `netgen`, `viewer`, `railways` |
 | `src/population/`, `src/noise/` | Population grid and its generator, value noise |
 | `src/network/` | Network stages 0 to 6 |
 | `src/io/` | Config reader, PNG and check image output, network file writer |
-| `src/viewer/` | Network file reader, meshes, shaders, camera |
+| `src/pipeline/` | The whole generation run shared by `netgen` and `railways` |
+| `src/viewer/` | Viewer shared by `viewer` and `railways`: network file reader, meshes, shaders, camera |
 | `configs/` | Config files |
 | `docs/decisions.md` | Design decisions (in Japanese) |
 | `external/` | Third-party code only (see below) |

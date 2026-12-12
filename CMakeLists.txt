@@ -31,14 +31,11 @@ add_library(railways_core STATIC
   src/network/LineExtraction.cpp
   src/network/Smoothing.cpp
   src/network/Stations.cpp
+  src/pipeline/RunNetgen.cpp
 )
 target_include_directories(railways_core PUBLIC src)
 target_link_libraries(railways_core PRIVATE stb_image_write canvas_ity)
 target_compile_options(railways_core PRIVATE -Wall -Wextra)
-
-add_executable(popgen apps/popgen.cpp)
-target_link_libraries(popgen PRIVATE railways_core)
-target_compile_options(popgen PRIVATE -Wall -Wextra)
 
 add_executable(netgen apps/netgen.cpp)
 target_link_libraries(netgen PRIVATE railways_core)
@@ -54,21 +51,31 @@ add_library(glm INTERFACE)
 target_include_directories(glm INTERFACE external/glm)
 
 # GLFW（ウィンドウと入力）と OpenGL は、システムに入っているものを使う（WSL では libglfw3-dev）。
-# 見つからなければビューアだけ作らない（netgen と popgen はそのまま作れる）。
+# 見つからなければ viewer と railways は作らない（netgen はそのまま作れる）。
 find_package(glfw3 3.3 QUIET)
 find_package(OpenGL QUIET)
 if(glfw3_FOUND AND OPENGL_FOUND)
-  add_executable(viewer
-    apps/viewer.cpp
+  # 自作部分（ビューア）
+  add_library(viewer_core STATIC
+    src/viewer/RunViewer.cpp
     src/viewer/NetworkData.cpp
     src/viewer/ShaderProgram.cpp
     src/viewer/Mesh.cpp
     src/viewer/Scene.cpp
     src/viewer/Camera.cpp
   )
-  target_include_directories(viewer PRIVATE src)
-  target_link_libraries(viewer PRIVATE galogen glm glfw OpenGL::GL ${CMAKE_DL_LIBS})
+  target_include_directories(viewer_core PUBLIC src)
+  target_link_libraries(viewer_core PRIVATE galogen glm glfw OpenGL::GL ${CMAKE_DL_LIBS})
+  target_compile_options(viewer_core PRIVATE -Wall -Wextra)
+
+  add_executable(viewer apps/viewer.cpp)
+  target_link_libraries(viewer PRIVATE viewer_core)
   target_compile_options(viewer PRIVATE -Wall -Wextra)
+
+  # netgen と viewer を続けて実行する
+  add_executable(railways apps/railways.cpp)
+  target_link_libraries(railways PRIVATE railways_core viewer_core)
+  target_compile_options(railways PRIVATE -Wall -Wextra)
 else()
-  message(STATUS "GLFW 3.3 or OpenGL not found: the viewer is not built")
+  message(STATUS "GLFW 3.3 or OpenGL not found: viewer and railways are not built")
 endif()

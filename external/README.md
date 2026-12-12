@@ -17,3 +17,7 @@ This folder contains third-party code only.
   Taken from https://github.com/g-truc/glm (tag 1.0.3); only the `glm/` header folder and `copying.txt` are kept.
   Used by the 3D viewer for matrix and vector math.
 - GLFW (windows and input) is not stored here. The system installation is used (`libglfw3-dev` on WSL).
+
+License texts: stb_image_write and canvas_ity carry their license at the top or end of the header file, GLM in
+`glm/copying.txt`, and Galogen's license is in its repository (the generated loader files are its output).
+The CMake targets that wrap these files (in the top-level `CMakeLists.txt`) are part of this project.

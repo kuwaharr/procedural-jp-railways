@@ -1,9 +1,10 @@
-// 人口密度グリッドを生成し、そこから鉄道網を生成する。各段階の確認用の画像を書き出す。
-// 現在は段階 0〜4（区画、需要、流れ、線路、路線）まで。
+// 人口密度グリッドを生成し、そこから鉄道網を生成する。各段階の確認用の画像と、
+// 3D ビューアに渡す線路網ファイル（network.txt）を書き出す。
+// 現在は段階 0〜6（区画、需要、流れ、線路、路線、平滑化、駅）まで。
 //
 // 使い方: netgen CONFIG
 //   CONFIG  設定ファイル（例: configs/default.cfg）。書けるキーは configs/default.cfg を参照。
-//   画像は out/CONFIG のファイル名（拡張子を除く）/ の下に書き出す。
+//   画像と network.txt は out/CONFIG のファイル名（拡張子を除く）/ の下に書き出す。
 
 #include <algorithm>
 #include <chrono>
@@ -16,11 +17,14 @@
 #include <system_error>
 
 #include "io/ImageWriter.h"
+#include "io/NetworkFile.h"
 #include "io/NetworkImages.h"
 #include "io/Settings.h"
 #include "network/Demand.h"
 #include "network/FlowAssignment.h"
 #include "network/LineExtraction.h"
+#include "network/Smoothing.h"
+#include "network/Stations.h"
 #include "network/TrackSelection.h"
 #include "network/ZoneGrid.h"
 #include "population/AnalyticGenerator.h"
@@ -74,8 +78,9 @@ int main(int argc, char** argv) {
     std::println("config: {}", configPath);
     std::println("population: seed={}, {} subcenters, total {:.0f}", settings.seed,
                  settings.population.subcenterCount, grid.totalPopulation());
-    std::println("network: D={:.2f} km, gamma={:.2f}, kappa={:.2f}, theta={:.0f} trips/day",
-                 demandParams.distanceScaleKm, flowParams.gamma, flowParams.kappa, trackParams.theta);
+    std::println("network: D={:.2f} km, gamma={:.2f}, kappa={:.2f}, theta={:.0f} trips/day, sigma={:.0f} people",
+                 demandParams.distanceScaleKm, flowParams.gamma, flowParams.kappa, trackParams.theta,
+                 settings.stations.sigma);
     check(writeDensityPng(grid, outPath("population.png")), outPath("population.png"));
 
     auto start = std::chrono::steady_clock::now();
@@ -125,6 +130,36 @@ int main(int argc, char** argv) {
     for (auto [k, line] : std::views::enumerate(lines.lines)) {
         std::println("  line {:2}: {:5.1f} km{}", k, line.lengthKm, line.closed ? " (closed)" : "");
     }
+
+    // 段階 5: 平滑化。
+    SmoothResult smooth = smoothTracks(lines, SmoothParams{});
+    check(writeSmoothPng(grid, lines, smooth, outPath("stage5_smooth.png")), outPath("stage5_smooth.png"));
+    std::size_t pointCount = 0;
+    for (const SmoothTrack& t : smooth.tracks) pointCount += t.points.size();
+    std::println("stage 5: {} track sections, {} points, {:.1f} km after smoothing", smooth.tracks.size(), pointCount,
+                 std::ranges::fold_left(smooth.tracks, 0.0, [](double s, const SmoothTrack& t) { return s + t.lengthKm; }));
+    std::println("stage 5: nodes moved at most {:.2f} km, {} crossings outside junctions", smooth.maxDisplacementKm,
+                 smooth.crossings.size());
+    for (const PointKm& p : smooth.crossings) std::println("  crossing at ({:.2f}, {:.2f}) km", p.x, p.y);
+
+    // 段階 6: 駅。
+    StationResult stations = placeStations(grid, lines, smooth, settings.stations);
+    check(writeStationsPng(grid, lines, smooth, stations, outPath("stage6_stations.png")),
+          outPath("stage6_stations.png"));
+    auto kindCount = [&](StationKind kind) { return std::ranges::count(stations.stations, kind, &Station::kind); };
+    std::vector<double> spacings = stations.spacingsKm;
+    std::ranges::sort(spacings);
+    std::println("stage 6: {} stations ({} interchanges, {} terminals, {} intermediate), {:.0f}% of population "
+                 "within walking distance",
+                 stations.stations.size(), kindCount(StationKind::Interchange), kindCount(StationKind::Terminal),
+                 kindCount(StationKind::Intermediate), 100.0 * stations.coveredPopulation / stations.totalPopulation);
+    if (!spacings.empty()) {
+        std::println("stage 6: station spacing along lines: median {:.2f} km, min {:.2f} km, max {:.2f} km",
+                     spacings[spacings.size() / 2], spacings.front(), spacings.back());
+    }
+
+    // 3D ビューアに渡すファイル。
+    check(writeNetworkFile(outPath("network.txt"), grid, lines, smooth, stations), outPath("network.txt"));
 
     std::println("done in {:.1f} s, images in {}/", secondsSince(start), outDir.string());
     return imagesOk ? 0 : 1;

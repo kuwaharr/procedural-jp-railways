@@ -91,6 +91,7 @@ bool loadSettings(const std::string& path, Settings& settings, std::string& erro
         {"gamma", real(settings.flow.gamma, 0.0)},
         {"kappa", real(settings.flow.kappa, 0.0)},
         {"theta", positive(settings.track.theta)},
+        {"sigma", positive(settings.stations.sigma)},
     };
 
     std::set<std::string> seen;

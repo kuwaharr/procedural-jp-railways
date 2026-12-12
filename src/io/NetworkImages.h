@@ -3,6 +3,8 @@
 #include <vector>
 
 #include "network/LineExtraction.h"
+#include "network/Smoothing.h"
+#include "network/Stations.h"
 #include "network/TrackSelection.h"
 #include "network/ZoneGrid.h"
 #include "population/PopulationGrid.h"
@@ -29,3 +31,12 @@ bool writeTrackPng(const PopulationGrid& grid, const ZoneGraph& graph, const std
 // 段階 4: 路線ごとに色を変えて描く。閉じた路線は太く、消した短い路線は灰色で細く描く。
 // 分岐点は白い点で示す。
 bool writeLinesPng(const PopulationGrid& grid, const LineResult& lines, const std::string& path);
+
+// 段階 5: 滑らかにした区間を、属する路線の色で描く。滑らかにする前の折れ線は灰色で細く下に描く。
+// 分岐点以外で線路どうしが交わった点は赤い輪で示す。
+bool writeSmoothPng(const PopulationGrid& grid, const LineResult& lines, const SmoothResult& smooth,
+                    const std::string& path);
+
+// 段階 6: 駅。乗換駅は大きく、終点は中くらい、途中の駅は小さく描く。徒歩圏を薄く塗る。
+bool writeStationsPng(const PopulationGrid& grid, const LineResult& lines, const SmoothResult& smooth,
+                      const StationResult& stations, const std::string& path);

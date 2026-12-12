@@ -150,27 +150,27 @@ void drawFlowEdges(MapCanvas& map, const ZoneGraph& graph, const std::vector<dou
     }
 }
 
-// 路線ごとの色。色相を黄金角ずつずらして、隣り合う番号の路線が似た色にならないようにする。
-Rgb lineColor(int index) {
-    double h = std::fmod(index * 0.618033988749895, 1.0) * 6.0;
-    double s = 0.75, v = 1.0;
-    int k = static_cast<int>(h);
-    double f = h - k;
-    double p = v * (1.0 - s), q = v * (1.0 - s * f), t = v * (1.0 - s * (1.0 - f));
-    switch (k % 6) {
-        case 0: return {v, t, p};
-        case 1: return {q, v, p};
-        case 2: return {p, v, t};
-        case 3: return {p, q, v};
-        case 4: return {t, p, v};
-        default: return {v, p, q};
-    }
-}
-
 std::vector<std::pair<double, double>> linePoints(const TrackGraph& g, const Line& line) {
     std::vector<std::pair<double, double>> points;
     for (int v : line.nodes) points.push_back({g.nodes[v].x, g.nodes[v].y});
     return points;
+}
+
+// 滑らかにした区間を、属する路線の色で描く（段階 5 と 6 で共通）。
+void drawSmoothTracks(MapCanvas& map, const LineResult& lines, const SmoothResult& smooth) {
+    const TrackGraph& g = lines.graph;
+    // 辺 → 路線の番号。区間の色は、その最初の辺が属する路線の色にする。
+    std::vector<int> edgeLine(g.edges.size(), -1);
+    for (std::size_t k = 0; k < lines.lines.size(); ++k) {
+        for (int e : lines.lines[k].edges) edgeLine[e] = static_cast<int>(k);
+    }
+    for (const SmoothTrack& t : smooth.tracks) {
+        const int k = edgeLine[t.edges.front()];
+        std::vector<std::pair<double, double>> points;
+        for (const PointKm& p : t.points) points.push_back({p.x, p.y});
+        map.setStroke(lineColor(k), 0.95);
+        map.polyline(points, lines.lines[k].closed ? 6.0 : 3.0);
+    }
 }
 
 }  // namespace
@@ -256,6 +256,56 @@ bool writeLinesPng(const PopulationGrid& grid, const LineResult& lines, const st
             map.setFill({1.0, 1.0, 1.0}, 0.9);
             map.circle(g.nodes[v].x, g.nodes[v].y, 2.5, true);
         }
+    }
+    return map.save(path);
+}
+
+bool writeSmoothPng(const PopulationGrid& grid, const LineResult& lines, const SmoothResult& smooth,
+                    const std::string& path) {
+    MapCanvas map(grid);
+    const TrackGraph& g = lines.graph;
+    map.ctx().line_cap = canvas_ity::circle;
+    map.ctx().line_join = canvas_ity::rounded;
+
+    // 滑らかにする前の折れ線。
+    map.setStroke({0.7, 0.7, 0.7}, 0.6);
+    for (const Line& line : lines.lines) map.polyline(linePoints(g, line), 1.5);
+
+    drawSmoothTracks(map, lines, smooth);
+
+    // 区間の両端（端と分岐点）。ならした後の位置に描く。
+    map.setFill({1.0, 1.0, 1.0}, 0.9);
+    for (const SmoothTrack& t : smooth.tracks) {
+        for (const PointKm& p : {t.points.front(), t.points.back()}) map.circle(p.x, p.y, 2.5, true);
+    }
+
+    // 分岐点以外での交差（あれば赤い輪で示す）。
+    map.setStroke({1.0, 0.0, 0.0}, 1.0);
+    map.ctx().set_line_width(2.0f);
+    for (const PointKm& p : smooth.crossings) map.circle(p.x, p.y, 8.0, false);
+    return map.save(path);
+}
+
+bool writeStationsPng(const PopulationGrid& grid, const LineResult& lines, const SmoothResult& smooth,
+                      const StationResult& stations, const std::string& path) {
+    MapCanvas map(grid);
+    map.ctx().line_cap = canvas_ity::circle;
+    map.ctx().line_join = canvas_ity::rounded;
+
+    // 徒歩圏（薄く塗る）。
+    map.setFill({1.0, 1.0, 1.0}, 0.08);
+    for (const Station& s : stations.stations) map.circle(s.x, s.y, map.scale(0.8), true);
+
+    drawSmoothTracks(map, lines, smooth);
+
+    // 駅。乗換駅は大きく、終点は中くらい、途中の駅は小さく、白地に黒の縁で描く。
+    map.ctx().set_line_width(1.0f);
+    for (const Station& s : stations.stations) {
+        const double radius = s.kind == StationKind::Interchange ? 4.5 : s.kind == StationKind::Terminal ? 3.5 : 2.5;
+        map.setFill({1.0, 1.0, 1.0}, 1.0);
+        map.circle(s.x, s.y, radius, true);
+        map.setStroke({0.0, 0.0, 0.0}, 1.0);
+        map.circle(s.x, s.y, radius, false);
     }
     return map.save(path);
 }

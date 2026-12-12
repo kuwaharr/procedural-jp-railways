@@ -4,6 +4,7 @@
 
 #include "network/Demand.h"
 #include "network/FlowAssignment.h"
+#include "network/Stations.h"
 #include "network/TrackSelection.h"
 #include "population/AnalyticGenerator.h"
 
@@ -14,6 +15,7 @@ struct Settings {
     DemandParams demand;        // 段階 1
     FlowParams flow;            // 段階 2
     TrackParams track;          // 段階 3
+    StationParams stations;     // 段階 6
 };
 
 // 設定ファイルを読み込み、settings に書き込む。

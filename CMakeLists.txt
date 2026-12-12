@@ -22,12 +22,15 @@ add_library(railways_core STATIC
   src/population/AnalyticGenerator.cpp
   src/io/ImageWriter.cpp
   src/io/NetworkImages.cpp
+  src/io/NetworkFile.cpp
   src/io/Settings.cpp
   src/network/ZoneGrid.cpp
   src/network/Demand.cpp
   src/network/FlowAssignment.cpp
   src/network/TrackSelection.cpp
   src/network/LineExtraction.cpp
+  src/network/Smoothing.cpp
+  src/network/Stations.cpp
 )
 target_include_directories(railways_core PUBLIC src)
 target_link_libraries(railways_core PRIVATE stb_image_write canvas_ity)

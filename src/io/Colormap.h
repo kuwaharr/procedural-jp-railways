@@ -1,8 +1,9 @@
 #pragma once
 #include <algorithm>
+#include <cmath>
 #include <iterator>
 
-// 画像の色付けに使う共通の色の段階。
+// 画像と線路網ファイルの色付けに使う共通の色。
 struct Rgb {
     double r, g, b;
 };
@@ -23,4 +24,21 @@ inline Rgb colormap(double t) {
     return {stops[k].r + (stops[k + 1].r - stops[k].r) * f,
             stops[k].g + (stops[k + 1].g - stops[k].g) * f,
             stops[k].b + (stops[k + 1].b - stops[k].b) * f};
+}
+
+// 路線ごとの色。色相を黄金角ずつずらして、隣り合う番号の路線が似た色にならないようにする。
+inline Rgb lineColor(int index) {
+    double h = std::fmod(index * 0.618033988749895, 1.0) * 6.0;
+    double s = 0.75, v = 1.0;
+    int k = static_cast<int>(h);
+    double f = h - k;
+    double p = v * (1.0 - s), q = v * (1.0 - s * f), t = v * (1.0 - s * (1.0 - f));
+    switch (k % 6) {
+        case 0: return {v, t, p};
+        case 1: return {q, v, p};
+        case 2: return {p, v, t};
+        case 3: return {p, q, v};
+        case 4: return {t, p, v};
+        default: return {v, p, q};
+    }
 }

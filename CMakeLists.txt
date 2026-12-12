@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(procedural_jp_railways CXX)
+project(procedural_jp_railways C CXX)
 
 set(CMAKE_CXX_STANDARD 23)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -43,3 +43,32 @@ target_compile_options(popgen PRIVATE -Wall -Wextra)
 add_executable(netgen apps/netgen.cpp)
 target_link_libraries(netgen PRIVATE railways_core)
 target_compile_options(netgen PRIVATE -Wall -Wextra)
+
+# ---- 3D ビューア ----
+# 外部: Galogen（google/galogen）で生成した OpenGL 3.3 core の関数ローダー（出所は external/README.md）
+add_library(galogen STATIC external/galogen/gl_core_3_3.c)
+target_include_directories(galogen PUBLIC external/galogen)
+
+# 外部: GLM（行列とベクトル。ヘッダーのみ）
+add_library(glm INTERFACE)
+target_include_directories(glm INTERFACE external/glm)
+
+# GLFW（ウィンドウと入力）と OpenGL は、システムに入っているものを使う（WSL では libglfw3-dev）。
+# 見つからなければビューアだけ作らない（netgen と popgen はそのまま作れる）。
+find_package(glfw3 3.3 QUIET)
+find_package(OpenGL QUIET)
+if(glfw3_FOUND AND OPENGL_FOUND)
+  add_executable(viewer
+    apps/viewer.cpp
+    src/viewer/NetworkData.cpp
+    src/viewer/ShaderProgram.cpp
+    src/viewer/Mesh.cpp
+    src/viewer/Scene.cpp
+    src/viewer/Camera.cpp
+  )
+  target_include_directories(viewer PRIVATE src)
+  target_link_libraries(viewer PRIVATE galogen glm glfw OpenGL::GL ${CMAKE_DL_LIBS})
+  target_compile_options(viewer PRIVATE -Wall -Wextra)
+else()
+  message(STATUS "GLFW 3.3 or OpenGL not found: the viewer is not built")
+endif()

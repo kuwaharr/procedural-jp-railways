@@ -13,15 +13,16 @@
 
 namespace {
 
-constexpr int kPixelsPerCell = 2;  // 人口グリッドの 1 セルを何ピクセルで描くか
+// 1 km を何ピクセルで描くか。セルの大きさによらず同じ縮尺にして、線の太さや点の大きさの見え方をそろえる。
+constexpr double kPixelsPerKm = 20.0;
 
 // 地図座標 [km] とピクセル座標の対応を持った描画面。
 class MapCanvas {
 public:
     MapCanvas(const PopulationGrid& grid)
-        : width_(grid.width * kPixelsPerCell),
-          height_(grid.height * kPixelsPerCell),
-          pixelsPerKm_(kPixelsPerCell / grid.cellSizeKm),
+        : width_(static_cast<int>(std::lround(grid.width * grid.cellSizeKm * kPixelsPerKm))),
+          height_(static_cast<int>(std::lround(grid.height * grid.cellSizeKm * kPixelsPerKm))),
+          pixelsPerKm_(kPixelsPerKm),
           canvas_(width_, height_) {
         drawPopulationBackground(grid);
     }
@@ -84,9 +85,10 @@ private:
 
         std::vector<unsigned char> rgba(static_cast<std::size_t>(width_) * height_ * 4);
         for (int y = 0; y < height_; ++y) {
-            int j = grid.height - 1 - y / kPixelsPerCell;  // 上下反転
+            // ピクセルの中心が入るセル。画像の y は下向きなので上下反転する。
+            int j = std::clamp(static_cast<int>((height_ - y - 0.5) / pixelsPerKm_ / grid.cellSizeKm), 0, grid.height - 1);
             for (int x = 0; x < width_; ++x) {
-                int i = x / kPixelsPerCell;
+                int i = std::clamp(static_cast<int>((x + 0.5) / pixelsPerKm_ / grid.cellSizeKm), 0, grid.width - 1);
                 double d = std::max(static_cast<double>(grid.at(i, j)), kMinDensity);
                 double t = std::clamp((std::log10(d) - logMin) / (logMax - logMin), 0.0, 1.0);
                 auto v = static_cast<unsigned char>(std::lround(20.0 + 90.0 * t));

@@ -3,3 +3,6 @@ out/
 
 # Personal experiment configs (only configs used for figures are moved up to configs/)
 configs/scratch/
+
+# Real-world population grids (not redistributed; keep them out of git)
+data/

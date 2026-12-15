@@ -16,13 +16,13 @@ double uniform(std::mt19937 &rng, double lo, double hi) { return std::uniform_re
 std::vector<Center> placeCenters(const AnalyticParams &p, std::mt19937 &rng) {
     std::vector<Center> centers;
 
-    // 都心: 範囲の中央付近。
-    double mid = p.extentKm * 0.5;
-    double maxOffset = p.extentKm * p.mainOffsetFraction;
+    // 都心: 範囲の中央付近。副都心の距離などは km で与えるので、範囲の大きさに合わせて伸び縮みしない。
+    double maxOffsetX = p.widthKm * p.mainOffsetFraction;
+    double maxOffsetY = p.heightKm * p.mainOffsetFraction;
     // 波かっこの中の初期化は書いた順に評価されるので、乱数を引く順番は x, y の順で決まる。
     Center main{
-        .x = mid + uniform(rng, -maxOffset, maxOffset),
-        .y = mid + uniform(rng, -maxOffset, maxOffset),
+        .x = p.widthKm * 0.5 + uniform(rng, -maxOffsetX, maxOffsetX),
+        .y = p.heightKm * 0.5 + uniform(rng, -maxOffsetY, maxOffsetY),
         .weight = 1.0,
         .decayKm = p.mainDecayKm,
     };
@@ -55,8 +55,9 @@ AnalyticResult generateAnalytic(const AnalyticParams &p, std::uint32_t seed) {
     // ノイズには中心の配置と別系統のシードを使う。
     ValueNoise noise(seed ^ 0x9e3779b9U);
 
-    int cells = static_cast<int>(std::lround(p.extentKm / p.cellSizeKm));
-    PopulationGrid grid(cells, cells, p.cellSizeKm);
+    int cellsX = static_cast<int>(std::lround(p.widthKm / p.cellSizeKm));
+    int cellsY = static_cast<int>(std::lround(p.heightKm / p.cellSizeKm));
+    PopulationGrid grid(cellsX, cellsY, p.cellSizeKm);
 
     // 1. 各セルの中心で関数を評価する（この時点では相対値）。
     for (int j = 0; j < grid.height; ++j) {

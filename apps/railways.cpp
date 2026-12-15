@@ -2,7 +2,7 @@
 // 書き出した network.txt を読み込んで 3D で表示する。
 //
 // 使い方: railways CONFIG
-//   CONFIG  設定ファイル（例: configs/default.cfg）。書き出し先は netgen と同じ out/CONFIG のファイル名/。
+//   CONFIG  鉄道網の設定ファイル（例: configs/networks/default.net.cfg）。書き出し先は netgen と同じ out/名前/。
 //   ビューアの操作は viewer と同じ（src/viewer/RunViewer.h を参照）。
 
 #include <cstdio>

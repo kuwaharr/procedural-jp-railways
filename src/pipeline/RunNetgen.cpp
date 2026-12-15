@@ -1,9 +1,11 @@
-// 設定ファイルから人口と鉄道網を生成し、確認用の画像と network.txt を書き出す（netgen と railways の本体）。
+// 鉄道網の設定ファイルから人口を用意して鉄道網を生成し、確認用の画像と network.txt を書き出す（netgen と railways の本体）。
 
 #include "pipeline/RunNetgen.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <format>
@@ -12,6 +14,7 @@
 #include <string>
 #include <system_error>
 
+#include "io/AsciiGrid.h"
 #include "io/ImageWriter.h"
 #include "io/NetworkFile.h"
 #include "io/NetworkImages.h"
@@ -29,8 +32,39 @@ namespace {
 
 constexpr double kZoneSizeKm = 1.0;  // 区画の大きさ（固定の定数）
 
+// これより多くの区画（40 km 四方の 1 km の区画の数）があると、段階 2 に時間がかかるので警告する。
+constexpr int kLargeZoneCount = 40 * 40;
+
 double secondsSince(std::chrono::steady_clock::time_point start) {
     return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count();
+}
+
+std::string lowerExtension(const std::string& path) {
+    std::string ext = std::filesystem::path(path).extension().string();
+    for (char& c : ext) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return ext;
+}
+
+// 人口の入力を用意する。.pop.cfg なら生成器の設定として読んで生成し、.asc ならグリッドとして読む。
+// 生成したときは generated を true にする。
+bool preparePopulation(const std::string& path, PopulationGrid& grid, bool& generated, std::string& error) {
+    if (isPopulationConfig(path)) {
+        PopulationSettings settings;
+        if (!loadPopulationSettings(path, settings, error)) return false;
+        grid = generateAnalytic(settings.population, settings.seed).grid;
+        generated = true;
+        std::println("population: generated from {} (seed={}, {} subcenters)", path, settings.seed,
+                     settings.population.subcenterCount);
+        return true;
+    }
+    if (lowerExtension(path) == ".asc") {
+        if (!readAsciiGrid(path, grid, error)) return false;
+        generated = false;
+        std::println("population: read from {}", path);
+        return true;
+    }
+    error = std::format("population '{}': expected a population config (.pop.cfg) or a population grid (.asc)", path);
+    return false;
 }
 
 }  // namespace
@@ -40,9 +74,9 @@ std::filesystem::path networkFileFor(const std::string& configPath) {
 }
 
 int runNetgen(const std::string& configPath) {
-    Settings settings;
+    NetworkSettings settings;
     std::string error;
-    if (!loadSettings(configPath, settings, error)) {
+    if (!loadNetworkSettings(configPath, settings, error)) {
         std::println(stderr, "{}", error);
         return 1;
     }
@@ -68,15 +102,41 @@ int runNetgen(const std::string& configPath) {
     };
 
     // 人口。
-    AnalyticResult population = generateAnalytic(settings.population, settings.seed);
-    const PopulationGrid& grid = population.grid;
     std::println("config: {}", configPath);
-    std::println("population: seed={}, {} subcenters, total {:.0f}", settings.seed,
-                 settings.population.subcenterCount, grid.totalPopulation());
+    PopulationGrid grid;
+    bool generated = false;
+    if (!preparePopulation(settings.populationPath, grid, generated, error)) {
+        std::println(stderr, "{}", error);
+        return 1;
+    }
+    const double widthKm = grid.width * grid.cellSizeKm;
+    const double heightKm = grid.height * grid.cellSizeKm;
+    std::println("population: {} x {} cells of {:.0f} m ({:.1f} x {:.1f} km), total {:.0f}", grid.width, grid.height,
+                 grid.cellSizeKm * 1000.0, widthKm, heightKm, grid.totalPopulation());
+    if (widthKm < 2.0 * kZoneSizeKm || heightKm < 2.0 * kZoneSizeKm) {
+        std::println(stderr, "population grid is too small: it must be at least {:.0f} km on each side",
+                     2.0 * kZoneSizeKm);
+        return 1;
+    }
+    if (std::floor(widthKm / kZoneSizeKm) * std::floor(heightKm / kZoneSizeKm) > kLargeZoneCount) {
+        std::println(stderr, "warning: the population grid is larger than {:.0f} km square; stage 2 may take long",
+                     std::sqrt(kLargeZoneCount) * kZoneSizeKm);
+    }
     std::println("network: D={:.2f} km, gamma={:.2f}, kappa={:.2f}, theta={:.0f} trips/day, sigma={:.0f} people",
                  demandParams.distanceScaleKm, flowParams.gamma, flowParams.kappa, trackParams.theta,
                  settings.stations.sigma);
     check(writeDensityPng(grid, outPath("population.png")), outPath("population.png"));
+    // 生成した人口だけを書き出す（読み込んだ人口は、入力のファイルがそのまま残っているので書き出さない）。
+    // 読み込んだときは、前回の実行で書き出した population.asc が残っていれば消し、今回の入力と取り違えないようにする。
+    if (generated) {
+        check(writeAsciiGrid(outPath("population.asc"), grid), outPath("population.asc"));
+    } else {
+        std::filesystem::remove(outPath("population.asc"), ec);
+        if (ec) {
+            std::println(stderr, "failed to remove {}: {}", outPath("population.asc"), ec.message());
+            imagesOk = false;
+        }
+    }
 
     auto start = std::chrono::steady_clock::now();
 

@@ -1,14 +1,12 @@
 # Procedural Modeling of Japanese Urban Railway Networks
 
-This is a final project for CS 33400 at Purdue University.
-
 ## Overview
 
-The program generates an urban railway network from a procedurally generated population distribution
-and shows it as a simple 3D model. Stations and lines are not given as input. They come out of a demand-flow
-process: trips between zones are routed over the map, track is built where enough trips pass, the track is split
-into lines, and stations are placed where enough people live within walking distance.
-All inputs are read from a config file.
+This project started as a final project for CS 33400 Fundamentals of Computer Graphics at Purdue University.
+
+The program generates an urban railway network from a population distribution and shows it as a simple 3D model.
+The population is either generated procedurally from parameters or read from a grid file.
+All inputs are read from config files.
 
 ## Pipeline
 
@@ -16,21 +14,19 @@ All inputs are read from a config file.
 
 | Stage | What it does | Output |
 |---|---|---|
-| Population | Sums exponentially decaying peaks (main center and subcenters), varies them with fractal noise, and bakes the result into a grid (40 km square, 100 m cells). | `population.png` |
+| Population | Either generates the population or reads a grid file. A generated population is also written out as a grid file. | `population.png`, `population.asc` (generated only) |
 | 0. Zones | Aggregates the grid into 1 km zones. The candidate graph has zone centers and zone corners as vertices. | `stage0_zones.png` |
-| 1. Demand | Estimates trips between zones with a gravity model, `T_ij = s P_i P_j exp(-d_ij / D)`, scaled to one rail trip per person per day. | `stage1_demand.png` |
-| 2. Flow | Routes the demand over shortest paths repeatedly. Edge cost grows with urban density (`kappa`) and falls with existing flow (`gamma`), so flows bundle. | `stage2_flow_iterNN.png` |
-| 3. Track | Keeps edges that carry at least `theta` trips per day, keeps the largest connected part, and removes short dead ends. | `stage3_track.png` |
+| 1. Demand | Estimates trips between zones with a gravity model, scaled to one rail trip per person per day. | `stage1_demand.png` |
+| 2. Flow | Routes the demand over shortest paths repeatedly. Edge cost grows with urban density and falls with existing flow, so flows bundle. | `stage2_flow_iterNN.png` |
+| 3. Track | Keeps edges used by enough trips per day, keeps the largest connected part, and removes short dead ends. | `stage3_track.png` |
 | 4. Lines | Looks for a ring line around the center first, then splits the rest into lines by following the straightest continuation at junctions. Open lines shorter than 4 km are removed. | `stage4_lines.png` |
 | 5. Smoothing | Smooths each line (Taubin smoothing along the line, then Chaikin subdivision per track section) and checks that tracks do not cross outside junctions. | `stage5_smooth.png` |
-| 6. Stations | Places stations at junctions and line ends, then adds stations greedily where the population not yet within 800 m is at least `sigma`. | `stage6_stations.png` |
-| Export | Writes the network (population grid, tracks, lines, stations) as a line-based text file. The format is described in `src/io/NetworkFile.h`. | `network.txt` |
+| 6. Stations | Places stations at junctions and line ends, then adds stations greedily where enough people not yet served live within 800 m. | `stage6_stations.png` |
+| Export | Writes the network (population grid, tracks, lines, stations) as a line-based text file. | `network.txt` |
 
-`viewer` reads `network.txt` and draws the ground (colored by population density), the tracks (line colors) and
-the stations with OpenGL 3.3.
+`viewer` reads `network.txt` and draws the ground (colored by population density), the tracks (line colors) and the stations with OpenGL 3.3.
 
-`railways` runs both in one go: it does everything `netgen` does, then opens the written `network.txt`
-in the viewer.
+`railways` runs both in one go: it does everything `netgen` does, then opens the written `network.txt` in the viewer.
 
 ## Requirements
 
@@ -53,17 +49,18 @@ This builds `build/netgen`, `build/viewer` and `build/railways`.
 
 ## Run
 
-Run the programs from the repository root. Output goes to `out/<config file name without extension>/`.
+Run the programs from the repository root.
+Output goes to `out/<name>/`, where `<name>` is the network config file name without `.net.cfg`.
 
 ```sh
-./build/railways configs/default.cfg        # generates, writes out/default/, then opens the 3D view
+./build/railways configs/networks/default.net.cfg   # generates, writes out/default/, then opens the 3D view
 ```
 
 The two steps can also be run separately:
 
 ```sh
-./build/netgen configs/default.cfg          # writes out/default/*.png and out/default/network.txt
-./build/viewer out/default/network.txt      # opens the 3D view
+./build/netgen configs/networks/default.net.cfg     # writes out/default/population.asc, *.png and network.txt
+./build/viewer out/default/network.txt              # opens the 3D view
 ```
 
 Viewer controls:
@@ -78,19 +75,66 @@ Viewer controls:
 
 ## Configuration
 
-A config file has one `key = value` per line, and `#` starts a comment. Keys that are left out use the code
-defaults, and unknown keys are an error.
+A config file has one `key = value` per line, and `#` starts a comment.
+Keys that are left out use the code defaults, and unknown keys are an error.
+There are two kinds of config files, told apart by the end of the file name:
 
-- `configs/default.cfg` lists every key with its default value and a short explanation.
-  Population keys: `seed`, `total_population`, the main center decay, the subcenter count and ranges, and noise.
-  Network keys: `distance_km` (D), `gamma`, `kappa`, `theta`, `sigma`.
-- `configs/mono.cfg` is a single-center city (no subcenters). It checks that the ring line comes from the rules
-  and not from the shape of the population.
-- `configs/mono-kappa0.cfg` is the single-center city with `kappa = 0`. Compared with `mono.cfg`, it shows
-  the effect of the density cost on the ring line.
-- `configs/gamma-low.cfg` uses weaker flow aggregation (`gamma = 0.2`).
-- `configs/large-city.cfg` has 12 million people instead of 4 million.
-- `configs/seed2.cfg` changes only the random seed.
+- A network config (`<name>.net.cfg`) is what you pass to `netgen` and `railways`. It holds the network keys `distance_km`, `gamma`, `kappa`, `theta`, `sigma`, and the required `population` key. `population` is a path from the repository root to either a population config (`.pop.cfg`) or a population grid (`.asc`).
+- A population config (`<name>.pop.cfg`) holds the generator keys: `seed`, `total_population`, the main center decay, the subcenter count and ranges, and noise.
+
+### Network config keys
+
+| Key | Meaning | Default |
+|---|---|---|
+| `population` | Path from the repository root to a population config (`.pop.cfg`) or a population grid (`.asc`). Required. | none |
+| `distance_km` | Typical travel distance D [km]. Demand between two zones falls by a factor of e every D km. | 12.0 |
+| `gamma` | Strength of flow aggregation (0 ≤ gamma < 1). Higher values make busy edges cheaper, so flows bundle more. | 0.5 |
+| `kappa` | Difficulty of building in dense urban areas. Edge cost grows with relative density times this value. | 3.0 |
+| `theta` | Viability threshold [trips/day]. Track is built where at least this many trips pass per day. | 38000 |
+| `sigma` | Station threshold [people]. A station is added where at least this many people not yet served live within 800 m. | 5000 |
+
+### Population config keys
+
+| Key | Meaning | Default |
+|---|---|---|
+| `seed` | Random seed. Changes the positions of the centers and the noise pattern. | 1 |
+| `width_km`, `height_km` | Width (x) and height (y) of the map [km]. Whole numbers of km. | 40, 40 |
+| `cell_size_m` | Cell size [m]. Must divide 1000 m (100, 250, 500 or 1000 m). | 100 |
+| `total_population` | Total population [people]. The whole grid is scaled to this total, so a larger map with the same total has a lower peak density. | 4000000 |
+| `main_decay_km` | Decay distance of the main center [km]. Density falls to 1/e at this distance. | 5.0 |
+| `subcenter_count` | Number of subcenters. 0 gives a single-center city. | 6 |
+| `sub_distance_min_km`, `sub_distance_max_km` | Range of distance from the main center to each subcenter [km]. | 4.0, 15.0 |
+| `sub_weight_min`, `sub_weight_max` | Range of subcenter peak height (main center = 1). | 0.2, 0.5 |
+| `sub_decay_min_km`, `sub_decay_max_km` | Range of subcenter decay distance [km]. | 1.5, 3.0 |
+| `noise_amplitude` | Maximum relative variation of density from noise. | 0.35 |
+| `noise_wavelength_km` | Size of the largest noise features [km]. | 6.0 |
+
+### Population grid files
+
+Population grids use the ESRI ASCII Grid format (`.asc`), which GIS tools such as GDAL can write.
+
+- Values are people per cell (not density).
+- Coordinates are in meters. Cells are square, and the cell size must divide 1000 m (100, 250, 500 or 1000 m).
+- The position on Earth (`xllcorner` or `xllcenter`) is ignored; the bottom-left corner becomes the origin.
+- NODATA cells count as 0 people.
+
+A run with a generated population writes it to `out/<config name>/population.asc`.
+A run that reads a grid file does not write it again, and removes any `population.asc` left there by an earlier run.
+Point `population` at that file (or a copy of it) to reuse the same population.
+Generated grids worth keeping go to `configs/grids/`, and real-world grids go to `data/`, which is not tracked by git.
+
+### Presets
+
+Network presets in `configs/networks/`:
+
+- `default.net.cfg` uses the default population and network settings.
+- `mono.net.cfg` uses a single-center city (no subcenters). It checks that the ring line comes from the rules and not from the shape of the population.
+- `mono-kappa0.net.cfg` is the single-center city with `kappa = 0`. Compared with `mono.net.cfg`, it shows the effect of the density cost on the ring line.
+- `gamma-low.net.cfg` uses weaker flow aggregation (`gamma = 0.2`).
+- `large-city.net.cfg` uses a city of 12 million people instead of 4 million.
+- `seed2.net.cfg` uses a population generated with a different random seed.
+
+Population presets in `configs/populations/`: `default.pop.cfg`, `mono.pop.cfg`, `large-city.pop.cfg`, `seed2.pop.cfg`.
 
 ## Repository layout
 
@@ -99,27 +143,9 @@ defaults, and unknown keys are an error.
 | `apps/` | Programs: `netgen`, `viewer`, `railways` |
 | `src/population/`, `src/noise/` | Population grid and its generator, value noise |
 | `src/network/` | Network stages 0 to 6 |
-| `src/io/` | Config reader, PNG and check image output, network file writer |
+| `src/io/` | Config reader, population grid reader and writer, PNG and check image output, network file writer |
 | `src/pipeline/` | The whole generation run shared by `netgen` and `railways` |
 | `src/viewer/` | Viewer shared by `viewer` and `railways`: network file reader, meshes, shaders, camera |
-| `configs/` | Config files |
-| `docs/decisions.md` | Design decisions (in Japanese) |
-| `external/` | Third-party code only (see below) |
-
-Code comments are written in Japanese.
-
-## Third-party code
-
-Only the following parts are third-party code. Details (versions, sources, licenses) are in `external/README.md`.
-
-| Library | Use | License | Location |
-|---|---|---|---|
-| stb_image_write (Sean Barrett) | Writing PNG files | Public domain / MIT | `external/stb/` |
-| canvas_ity (Andrew Kensler) | Drawing lines and shapes in the check images | ISC | `external/canvas_ity/` |
-| Galogen (Google) | Generated the OpenGL 3.3 core function loader | Apache 2.0 | `external/galogen/` |
-| GLM (G-Truc Creation) | Vector and matrix math in the viewer | Happy Bunny / MIT | `external/glm/` |
-| GLFW | Window and input in the viewer | zlib | System package, not in this repository |
-
-Everything else in this repository (`apps/`, `src/`, `configs/`, `CMakeLists.txt`) is my own work,
-including the population generator, the network generation stages, the file format, and the viewer
-(mesh building, shaders, camera, rendering).
+| `configs/` | Network and population presets, generated grids (`grids/`)
+| `docs/` | Design decisions and the current structure |
+| `external/` | Third-party code only (sources and licenses in `external/README.md`) |

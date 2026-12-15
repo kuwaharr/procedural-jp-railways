@@ -19,10 +19,11 @@ struct Center {
     double decayKm = 1.0; // 減衰の距離 L [km]。この距離で密度が 1/e になる
 };
 
-// 生成のパラメータ。既定値はここにあり、設定ファイル（io/Settings）で一部を上書きできる。
+// 生成のパラメータ。既定値はここにあり、人口の設定ファイル（io/Settings）で一部を上書きできる。
 struct AnalyticParams {
-    // グリッド
-    double extentKm = 40.0;   // 範囲（正方形の一辺）[km]
+    // グリッド。範囲は 1 km の整数倍、セルの一辺は 1 km を割り切れる値にする（設定ファイルの読み込みで確かめる）。
+    double widthKm = 40.0;    // 範囲の幅（x 方向）[km]
+    double heightKm = 40.0;   // 範囲の高さ（y 方向）[km]
     double cellSizeKm = 0.1;  // セルの一辺 [km]
 
     // 総人口 [人]
@@ -30,7 +31,7 @@ struct AnalyticParams {
 
     // 都心
     double mainDecayKm = 5.0;          // 都心の減衰の距離 [km]
-    double mainOffsetFraction = 0.1;   // 都心の位置を範囲の中央から最大でどれだけずらすか（範囲に対する割合）
+    double mainOffsetFraction = 0.1;   // 都心の位置を範囲の中央から最大でどれだけずらすか（x は幅、y は高さに対する割合）
 
     // 副都心
     int subcenterCount = 6;

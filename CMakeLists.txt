@@ -24,6 +24,7 @@ add_library(railways_core STATIC
   src/io/NetworkImages.cpp
   src/io/NetworkFile.cpp
   src/io/Settings.cpp
+  src/io/AsciiGrid.cpp
   src/network/ZoneGrid.cpp
   src/network/Demand.cpp
   src/network/FlowAssignment.cpp

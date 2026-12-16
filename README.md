@@ -80,7 +80,7 @@ Keys that are left out use the code defaults, and unknown keys are an error.
 There are two kinds of config files, told apart by the end of the file name:
 
 - A network config (`<name>.net.cfg`) is what you pass to `netgen` and `railways`. It holds the network keys `distance_km`, `gamma`, `kappa`, `theta`, `sigma`, and the required `population` key. `population` is a path from the repository root to either a population config (`.pop.cfg`) or a population grid (`.asc`).
-- A population config (`<name>.pop.cfg`) holds the generator keys: `seed`, `total_population`, the main center decay, the subcenter count and ranges, and noise.
+- A population config (`<name>.pop.cfg`) holds the generator keys: `seed`, the map size and cell size (`width_km`, `height_km`, `cell_size_m`), `total_population`, the main center decay, the subcenter count and ranges, and noise.
 
 ### Network config keys
 

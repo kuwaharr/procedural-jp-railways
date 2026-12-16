@@ -79,19 +79,8 @@ A config file has one `key = value` per line, and `#` starts a comment.
 Keys that are left out use the code defaults, and unknown keys are an error.
 There are two kinds of config files, told apart by the end of the file name:
 
-- A network config (`<name>.net.cfg`) is what you pass to `netgen` and `railways`. It holds the network keys `distance_km`, `gamma`, `kappa`, `theta`, `sigma`, and the required `population` key. `population` is a path from the repository root to either a population config (`.pop.cfg`) or a population grid (`.asc`).
 - A population config (`<name>.pop.cfg`) holds the generator keys: `seed`, the map size and cell size (`width_km`, `height_km`, `cell_size_m`), `total_population`, the main center decay, the subcenter count and ranges, and noise.
-
-### Network config keys
-
-| Key | Meaning | Default |
-|---|---|---|
-| `population` | Path from the repository root to a population config (`.pop.cfg`) or a population grid (`.asc`). Required. | none |
-| `distance_km` | Typical travel distance D [km]. Demand between two zones falls by a factor of e every D km. | 12.0 |
-| `gamma` | Strength of flow aggregation (0 ≤ gamma < 1). Higher values make busy edges cheaper, so flows bundle more. | 0.5 |
-| `kappa` | Difficulty of building in dense urban areas. Edge cost grows with relative density times this value. | 3.0 |
-| `theta` | Viability threshold [trips/day]. Track is built where at least this many trips pass per day. | 38000 |
-| `sigma` | Station threshold [people]. A station is added where at least this many people not yet served live within 800 m. | 5000 |
+- A network config (`<name>.net.cfg`) is what you pass to `netgen` and `railways`. It holds the network keys `distance_km`, `gamma`, `kappa`, `theta`, `sigma`, and the required `population` key. `population` is a path from the repository root to either a population config (`.pop.cfg`) or a population grid (`.asc`).
 
 ### Population config keys
 
@@ -108,6 +97,17 @@ There are two kinds of config files, told apart by the end of the file name:
 | `sub_decay_min_km`, `sub_decay_max_km` | Range of subcenter decay distance [km]. | 1.5, 3.0 |
 | `noise_amplitude` | Maximum relative variation of density from noise. | 0.35 |
 | `noise_wavelength_km` | Size of the largest noise features [km]. | 6.0 |
+
+### Network config keys
+
+| Key | Meaning | Default |
+|---|---|---|
+| `population` | Path from the repository root to a population config (`.pop.cfg`) or a population grid (`.asc`). Required. | none |
+| `distance_km` | Typical travel distance D [km]. Demand between two zones falls by a factor of e every D km. | 12.0 |
+| `gamma` | Strength of flow aggregation (0 ≤ gamma < 1). Higher values make busy edges cheaper, so flows bundle more. | 0.5 |
+| `kappa` | Difficulty of building in dense urban areas. Edge cost grows with relative density times this value. | 3.0 |
+| `theta` | Viability threshold [trips/day]. Track is built where at least this many trips pass per day. | 38000 |
+| `sigma` | Station threshold [people]. A station is added where at least this many people not yet served live within 800 m. | 5000 |
 
 ### Population grid files
 
@@ -135,20 +135,7 @@ They were generated from `configs/populations/default.pop.cfg`, with at most one
 | `sprawl.asc` | `main_decay_km = 8.0` | `sprawl` |
 | `large-city.asc` | `total_population = 12000000` | `large-city` |
 
-Network presets in `configs/networks/`.
-Each one other than `default.net.cfg` differs from it in its population, one network key, or both.
-
-| Preset | Population | Changed key |
-|---|---|---|
-| `default.net.cfg` | `default.asc` | none |
-| `mono.net.cfg` | `mono.asc` | none |
-| `mono-kappa0.net.cfg` | `mono.asc` | `kappa = 0.0` |
-| `kappa-high.net.cfg` | `default.asc` | `kappa = 8.0` |
-| `gamma-low.net.cfg` | `default.asc` | `gamma = 0.2` |
-| `gamma-high.net.cfg` | `default.asc` | `gamma = 0.8` |
-| `sprawl.net.cfg` | `sprawl.asc` | none |
-| `large-city.net.cfg` | `large-city.asc` | none |
-| `sigma-high.net.cfg` | `default.asc` | `sigma = 15000` |
+All network presets are in `configs/networks/`.
 
 ## Repository layout
 

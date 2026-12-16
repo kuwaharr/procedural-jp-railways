@@ -118,16 +118,15 @@ Population grids use the ESRI ASCII Grid format (`.asc`), which GIS tools such a
 - The position on Earth (`xllcorner` or `xllcenter`) is ignored; the bottom-left corner becomes the origin.
 - NODATA cells count as 0 people.
 
-A run with a generated population writes it to `out/<config name>/population.asc`.
+A run with a generated population writes it to `out/<name>/population.asc`.
 A run that reads a grid file does not write it again, and removes any `population.asc` left there by an earlier run.
 Point `population` at that file (or a copy of it) to reuse the same population.
-Generated grids worth keeping go to `configs/grids/`, and real-world grids go to `data/`, which is not tracked by git.
 
 ### Presets
 
 All population presets are grids in `configs/grids/`.
 They were generated from `configs/populations/default.pop.cfg`, with at most one key changed.
-`default.pop.cfg` itself is an example of a population config that lists every key; no preset uses it.
+`default.pop.cfg` itself is an example of a population config that lists every key.
 
 | Grid | Changed key | Used by |
 |---|---|---|
@@ -137,19 +136,19 @@ They were generated from `configs/populations/default.pop.cfg`, with at most one
 | `large-city.asc` | `total_population = 12000000` | `large-city` |
 
 Network presets in `configs/networks/`.
-Each one differs from `default.net.cfg` in its population, one network key, or both.
+Each one other than `default.net.cfg` differs from it in its population, one network key, or both.
 
-| Preset | Population | Changed key | What it shows |
-|---|---|---|---|
-| `default.net.cfg` | `default.asc` | none | The default city and network. |
-| `mono.net.cfg` | `mono.asc` | none | A single-center city still gets a ring line, so the ring comes from the rules and not from the shape of the population. |
-| `mono-kappa0.net.cfg` | `mono.asc` | `kappa = 0.0` | Without the density cost, the single-center city gets no ring line and the network is radial. |
-| `kappa-high.net.cfg` | `default.asc` | `kappa = 8.0` | A higher density cost pushes flows out of the center, so the ring line grows larger and an outer loop appears. |
-| `gamma-low.net.cfg` | `default.asc` | `gamma = 0.2` | Weak flow aggregation gives a fine mesh with many loops. |
-| `gamma-high.net.cfg` | `default.asc` | `gamma = 0.8` | Strong flow aggregation gathers flows on fewer corridors, with few loops. |
-| `sprawl.net.cfg` | `sprawl.asc` | none | A more spread-out population gives a larger ring line. |
-| `large-city.net.cfg` | `large-city.asc` | none | `theta` and `sigma` are absolute, so a larger city gets much more track and many more stations. |
-| `sigma-high.net.cfg` | `default.asc` | `sigma = 15000` | The track is the same as `default`; compare `stage6_stations.png` to see fewer, more widely spaced stations. |
+| Preset | Population | Changed key |
+|---|---|---|
+| `default.net.cfg` | `default.asc` | none |
+| `mono.net.cfg` | `mono.asc` | none |
+| `mono-kappa0.net.cfg` | `mono.asc` | `kappa = 0.0` |
+| `kappa-high.net.cfg` | `default.asc` | `kappa = 8.0` |
+| `gamma-low.net.cfg` | `default.asc` | `gamma = 0.2` |
+| `gamma-high.net.cfg` | `default.asc` | `gamma = 0.8` |
+| `sprawl.net.cfg` | `sprawl.asc` | none |
+| `large-city.net.cfg` | `large-city.asc` | none |
+| `sigma-high.net.cfg` | `default.asc` | `sigma = 15000` |
 
 ## Repository layout
 

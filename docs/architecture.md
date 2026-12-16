@@ -32,7 +32,7 @@ railways = netgen のあとに、書き出した network.txt で viewer を開�
 | `src/network/` | 鉄道網の生成の各段階。1 段階 1 ファイル。 |
 | `src/io/` | 設定ファイルの読み込み（`Settings`）、人口グリッドのファイルの読み書き（`AsciiGrid`）、人口の PNG（`ImageWriter`）、各段階の確認用の画像（`NetworkImages`）、線路網ファイルの書き出し（`NetworkFile`）、共通の色（`Colormap`）。 |
 | `src/viewer/` | 3D ビューア。線路網ファイルの読み込み（`NetworkData`）、形の作成（`Scene`、`Mesh`）、シェーダー（`Shaders`、`ShaderProgram`）、カメラ（`Camera`）、ウィンドウと描画のループ（`RunViewer`）。 |
-| `configs/` | 設定ファイルのプリセット。`networks/`（鉄道網）と `populations/`（人口）に分け、それぞれの `default.net.cfg` と `default.pop.cfg` がすべてのキーと既定値の一覧を兼ねる。生成済みのグリッドは `grids/` に置く。試行錯誤用の `scratch/` は git で無視する。 |
+| `configs/` | 設定ファイルのプリセット。`networks/`（鉄道網）、`populations/`（人口の設定ファイルの例。`default.pop.cfg` だけで、プリセットからは使わない）、`grids/`（人口のプリセットのグリッド。鉄道網のプリセットはすべてこれを使う）に分ける。`default.net.cfg` と `default.pop.cfg` がすべてのキーと既定値の一覧を兼ねる。試行錯誤用の `scratch/` は git で無視する。 |
 | `data/` | 実データの人口グリッド。git で無視する。 |
 | `external/` | 外部のコードだけを置く。出所は `external/README.md`。 |
 

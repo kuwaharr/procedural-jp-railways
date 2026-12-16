@@ -125,16 +125,31 @@ Generated grids worth keeping go to `configs/grids/`, and real-world grids go to
 
 ### Presets
 
-Network presets in `configs/networks/`:
+All population presets are grids in `configs/grids/`.
+They were generated from `configs/populations/default.pop.cfg`, with at most one key changed.
+`default.pop.cfg` itself is an example of a population config that lists every key; no preset uses it.
 
-- `default.net.cfg` uses the default population and network settings.
-- `mono.net.cfg` uses a single-center city (no subcenters). It checks that the ring line comes from the rules and not from the shape of the population.
-- `mono-kappa0.net.cfg` is the single-center city with `kappa = 0`. Compared with `mono.net.cfg`, it shows the effect of the density cost on the ring line.
-- `gamma-low.net.cfg` uses weaker flow aggregation (`gamma = 0.2`).
-- `large-city.net.cfg` uses a city of 12 million people instead of 4 million.
-- `seed2.net.cfg` uses a population generated with a different random seed.
+| Grid | Changed key | Used by |
+|---|---|---|
+| `default.asc` | none | `default`, `kappa-high`, `gamma-low`, `gamma-high`, `sigma-high` |
+| `mono.asc` | `subcenter_count = 0` | `mono`, `mono-kappa0` |
+| `sprawl.asc` | `main_decay_km = 8.0` | `sprawl` |
+| `large-city.asc` | `total_population = 12000000` | `large-city` |
 
-Population presets in `configs/populations/`: `default.pop.cfg`, `mono.pop.cfg`, `large-city.pop.cfg`, `seed2.pop.cfg`.
+Network presets in `configs/networks/`.
+Each one differs from `default.net.cfg` in its population, one network key, or both.
+
+| Preset | Population | Changed key | What it shows |
+|---|---|---|---|
+| `default.net.cfg` | `default.asc` | none | The default city and network. |
+| `mono.net.cfg` | `mono.asc` | none | A single-center city still gets a ring line, so the ring comes from the rules and not from the shape of the population. |
+| `mono-kappa0.net.cfg` | `mono.asc` | `kappa = 0.0` | Without the density cost, the single-center city gets no ring line and the network is radial. |
+| `kappa-high.net.cfg` | `default.asc` | `kappa = 8.0` | A higher density cost pushes flows out of the center, so the ring line grows larger and an outer loop appears. |
+| `gamma-low.net.cfg` | `default.asc` | `gamma = 0.2` | Weak flow aggregation gives a fine mesh with many loops. |
+| `gamma-high.net.cfg` | `default.asc` | `gamma = 0.8` | Strong flow aggregation gathers flows on fewer corridors, with few loops. |
+| `sprawl.net.cfg` | `sprawl.asc` | none | A more spread-out population gives a larger ring line. |
+| `large-city.net.cfg` | `large-city.asc` | none | `theta` and `sigma` are absolute, so a larger city gets much more track and many more stations. |
+| `sigma-high.net.cfg` | `default.asc` | `sigma = 15000` | The track is the same as `default`; compare `stage6_stations.png` to see fewer, more widely spaced stations. |
 
 ## Repository layout
 
@@ -146,6 +161,6 @@ Population presets in `configs/populations/`: `default.pop.cfg`, `mono.pop.cfg`,
 | `src/io/` | Config reader, population grid reader and writer, PNG and check image output, network file writer |
 | `src/pipeline/` | The whole generation run shared by `netgen` and `railways` |
 | `src/viewer/` | Viewer shared by `viewer` and `railways`: network file reader, meshes, shaders, camera |
-| `configs/` | Network and population presets, generated grids (`grids/`)
+| `configs/` | Network presets, preset grids (`grids/`), an example population config |
 | `docs/` | Design decisions and the current structure |
 | `external/` | Third-party code only (sources and licenses in `external/README.md`) |
